@@ -202,7 +202,7 @@ export function Listbox<T>({
 				}}
 				className={
 					buttonClassName ??
-					"w-full cursor-pointer bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-left text-white focus:border-brand"
+					"w-full cursor-pointer rounded-md border border-neutral-800 bg-[#0c0c0e] px-3 py-2 text-left text-sm text-white transition-colors hover:border-neutral-600 focus:border-brand focus:outline-none"
 				}
 			>
 				<span
@@ -229,7 +229,7 @@ export function Listbox<T>({
 					tabIndex={-1}
 					className={
 						optionsClassName ??
-						"absolute z-20 mt-2 max-h-60 w-full overflow-auto rounded-lg bg-zinc-900/95 backdrop-blur border border-white/10 py-1 text-sm shadow-lg"
+						"absolute z-20 mt-1.5 max-h-60 w-full overflow-auto rounded-md border border-neutral-800 bg-[#0e0e10] py-1 text-sm"
 					}
 					onKeyDown={(e) => {
 						switch (e.key) {
@@ -279,10 +279,10 @@ export function Listbox<T>({
 								: optionClassName ??
 								  "relative cursor-pointer select-none px-3 py-2";
 						const stateClasses = opt.disabled
-							? "text-gray-400 cursor-not-allowed"
+							? "text-neutral-600 cursor-not-allowed"
 							: active
-							? "bg-white/10 text-white"
-							: "text-gray-300";
+							? "bg-neutral-800 text-white"
+							: "text-neutral-300";
 
 						// Properly typed ref callback
 						const setRef: RefCallback<HTMLLIElement> = (el) => {

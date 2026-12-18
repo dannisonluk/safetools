@@ -1,43 +1,78 @@
 "use client";
 
-import React, { useState, useCallback, useRef } from "react";
-import { Upload, Download, Crop, Palette, ImageIcon } from "lucide-react";
-import ImagePreview from "./ImagePreview";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-	squareByCrop,
-	squareWithColor,
-	squareWithBlur,
+	Crop,
+	Download,
+	ImageIcon,
+	Loader2,
+	Palette,
+	Sparkles,
+	X,
+} from "lucide-react";
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import SegmentedControl, {
+	type SegmentedOption,
+} from "@/components/shared/SegmentedControl";
+import { useFileDrop } from "@/hooks/useFileDrop";
+import { Listbox, type ListboxOption } from "@/components/instasquare/Listbox";
+import {
 	loadImage,
+	squareByCrop,
+	squareWithBlur,
+	squareWithColor,
 } from "@/utils/instasquare/imageProcessing";
-
-import { Listbox, ListboxOption } from "@/components/instasquare/Listbox";
+import { isImageFile } from "@/utils/shared/fileTypes";
+import { formatFileSize } from "@/utils/shared/format";
 import {
 	assertFileSize,
 	assertImageDimensions,
 } from "@/utils/shared/limits";
+import ImagePreview from "./ImagePreview";
 
-const sizeOptions: Array<ListboxOption<number>> = [
-	{ label: "1080×1080 (Instagram)", value: 1080 },
-	{ label: "2048×2048 (High)", value: 2048 },
-	{ label: "4096×4096 (4K)", value: 4096 },
+type SquareMode = "crop" | "color" | "blur";
+
+const MODE_OPTIONS: ReadonlyArray<SegmentedOption<SquareMode>> = [
+	{
+		value: "crop",
+		label: "Crop",
+		icon: <Crop className="h-3.5 w-3.5" />,
+	},
+	{
+		value: "color",
+		label: "Color",
+		icon: <Palette className="h-3.5 w-3.5" />,
+	},
+	{
+		value: "blur",
+		label: "Blur",
+		icon: <Sparkles className="h-3.5 w-3.5" />,
+	},
+];
+
+const SIZE_OPTIONS: Array<ListboxOption<number>> = [
+	{ label: "1080 × 1080 (Instagram)", value: 1080 },
+	{ label: "2048 × 2048 (High)", value: 2048 },
+	{ label: "4096 × 4096 (4K)", value: 4096 },
 ];
 
 export default function SquareEditor() {
 	const [file, setFile] = useState<File | null>(null);
 	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 	const [resultUrl, setResultUrl] = useState<string | null>(null);
-	const [mode, setMode] = useState<"crop" | "color" | "blur">("crop");
+	const [mode, setMode] = useState<SquareMode>("crop");
 	const [bgColor, setBgColor] = useState("#1a1a1a");
 	const [size, setSize] = useState(1080);
 	const [processing, setProcessing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
-	const handleFileSelect = useCallback(
-		(e: React.ChangeEvent<HTMLInputElement>) => {
-			const selectedFile = e.target.files?.[0];
-			if (!selectedFile) return;
-
+	const loadSelectedFile = useCallback(
+		(selectedFile: File) => {
+			if (!isImageFile(selectedFile)) {
+				setError("That file is not an image. Please choose a photo.");
+				return;
+			}
 			try {
 				assertFileSize(selectedFile);
 			} catch (err) {
@@ -49,7 +84,6 @@ export default function SquareEditor() {
 				return;
 			}
 
-			// Clean up previous URLs
 			if (previewUrl) URL.revokeObjectURL(previewUrl);
 			if (resultUrl) URL.revokeObjectURL(resultUrl);
 
@@ -60,6 +94,34 @@ export default function SquareEditor() {
 		},
 		[previewUrl, resultUrl]
 	);
+
+	const handleFileSelect = useCallback(
+		(e: React.ChangeEvent<HTMLInputElement>) => {
+			const selectedFile = e.target.files?.[0];
+			e.target.value = "";
+			if (selectedFile) loadSelectedFile(selectedFile);
+		},
+		[loadSelectedFile]
+	);
+
+	const { dragActive, dropHandlers } = useFileDrop({
+		onFiles: useCallback(
+			(files: File[]) => {
+				if (files[0]) loadSelectedFile(files[0]);
+			},
+			[loadSelectedFile]
+		),
+		disabled: processing,
+	});
+
+	const handleClear = useCallback(() => {
+		if (previewUrl) URL.revokeObjectURL(previewUrl);
+		if (resultUrl) URL.revokeObjectURL(resultUrl);
+		setFile(null);
+		setPreviewUrl(null);
+		setResultUrl(null);
+		setError(null);
+	}, [previewUrl, resultUrl]);
 
 	const processImage = useCallback(async () => {
 		if (!file) return;
@@ -112,8 +174,7 @@ export default function SquareEditor() {
 		a.click();
 	}, [resultUrl]);
 
-	// Cleanup on unmount
-	React.useEffect(() => {
+	useEffect(() => {
 		return () => {
 			if (previewUrl) URL.revokeObjectURL(previewUrl);
 			if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -121,96 +182,138 @@ export default function SquareEditor() {
 	}, [previewUrl, resultUrl]);
 
 	return (
-		<div className="grid lg:grid-cols-2 gap-8">
-			{/* Input Section */}
-			<div className="bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
-				<h2 className="text-xl font-semibold text-white mb-6 flex items-center">
-					<Upload className="w-5 h-5 mr-2" />
-					Source Image
-				</h2>
+		<div className="space-y-4">
+			<input
+				ref={fileInputRef}
+				type="file"
+				accept="image/*"
+				onChange={handleFileSelect}
+				className="hidden"
+			/>
 
-				<div className="space-y-4 mb-6">
-					<input
-						ref={fileInputRef}
-						type="file"
-						accept="image/*"
-						onChange={handleFileSelect}
-						className="hidden"
-					/>
-					<button
-						type="button"
-						onClick={() => fileInputRef.current?.click()}
-						className="w-full bg-brand text-white font-medium py-3 px-6 rounded-xl text-center hover:bg-brand/90 transition-colors"
-					>
-						Choose Image
-					</button>
+			{error && (
+				<ErrorBanner
+					message={error}
+					onDismiss={() => setError(null)}
+				/>
+			)}
 
-					{error && (
-						<div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
-							{error}
+			<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_20rem] lg:items-stretch">
+				{/* Main preview stage */}
+				<section
+					aria-label="Image preview"
+					{...dropHandlers}
+					className={`rounded-lg border p-4 transition-colors sm:p-5 ${
+						dragActive
+							? "border-brand bg-brand/5"
+							: "border-neutral-800 bg-[#0a0a0c]"
+					}`}
+				>
+					{!file ? (
+						<div className="flex h-full min-h-[360px] flex-col items-center justify-center rounded-md border border-dashed border-neutral-700 bg-[#050506] p-8 text-center">
+							<ImageIcon className="mb-3 h-7 w-7 text-neutral-500" />
+							<p className="text-sm font-medium text-white">
+								Drop an image here
+							</p>
+							<p className="mt-1 text-xs text-neutral-500">
+								PNG, JPG, WebP, GIF · export as square PNG up to
+								4K
+							</p>
+							<button
+								type="button"
+								onClick={() => fileInputRef.current?.click()}
+								className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+							>
+								Select image
+							</button>
 						</div>
+					) : (
+						<>
+							<div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 pb-3">
+								<div className="min-w-0">
+									<p className="truncate text-sm font-medium text-white">
+										{file.name}
+									</p>
+									<p className="font-mono text-xs text-neutral-500">
+										{formatFileSize(file.size)}
+									</p>
+								</div>
+								<div className="flex items-center gap-1.5">
+									<button
+										type="button"
+										onClick={() =>
+											fileInputRef.current?.click()
+										}
+										className="rounded-md border border-neutral-700 px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white"
+									>
+										Replace
+									</button>
+									<button
+										type="button"
+										onClick={handleClear}
+										aria-label="Remove image"
+										className="rounded-md p-1.5 text-neutral-400 transition-colors hover:bg-red-950/60 hover:text-red-300"
+									>
+										<X className="h-4 w-4" />
+									</button>
+								</div>
+							</div>
+
+							<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+								<ImagePreview
+									url={previewUrl}
+									alt="Original"
+									label="Original"
+								/>
+								<ImagePreview
+									url={resultUrl}
+									alt="Result"
+									label="Output"
+									emptyText="Click Generate to preview"
+								/>
+							</div>
+						</>
 					)}
+				</section>
 
-					{/* Mode Selection */}
-					<div className="grid grid-cols-3 gap-2">
-						<button
-							type="button"
-							aria-pressed={mode === "crop"}
-							onClick={() => setMode("crop")}
-							className={`p-3 rounded-lg border transition-colors ${
-								mode === "crop"
-									? "bg-brand/20 border-brand/60 text-white"
-									: "bg-white/5 border-white/10 text-gray-300 hover:border-white/25"
-							}`}
-						>
-							<Crop className="w-4 h-4 mx-auto mb-1" />
-							<span className="text-xs">Crop</span>
-						</button>
-						<button
-							type="button"
-							aria-pressed={mode === "color"}
-							onClick={() => setMode("color")}
-							className={`p-3 rounded-lg border transition-colors ${
-								mode === "color"
-									? "bg-brand/20 border-brand/60 text-white"
-									: "bg-white/5 border-white/10 text-gray-300 hover:border-white/25"
-							}`}
-						>
-							<Palette className="w-4 h-4 mx-auto mb-1" />
-							<span className="text-xs">Color Fill</span>
-						</button>
-						<button
-							type="button"
-							aria-pressed={mode === "blur"}
-							onClick={() => setMode("blur")}
-							className={`p-3 rounded-lg border transition-colors ${
-								mode === "blur"
-									? "bg-brand/20 border-brand/60 text-white"
-									: "bg-white/5 border-white/10 text-gray-300 hover:border-white/25"
-							}`}
-						>
-							<ImageIcon className="w-4 h-4 mx-auto mb-1" />
-							<span className="text-xs">Blur Fill</span>
-						</button>
-					</div>
+				{/* Compact controls inspector */}
+				<aside
+					aria-label="Square settings"
+					className="flex flex-col rounded-lg border border-neutral-800 bg-[#0a0a0c] p-5"
+				>
+					<h2 className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+						Settings
+					</h2>
 
-					{/* Settings */}
-					<div className="space-y-3">
+					<div className="mt-4 flex flex-1 flex-col gap-5">
 						<div>
-							<label className="text-sm text-gray-400 mb-1 block">
-								Output Size
+							<p className="mb-2 text-xs font-medium text-neutral-300">
+								Square method
+							</p>
+							<SegmentedControl
+								label="Square method"
+								value={mode}
+								options={MODE_OPTIONS}
+								onChange={setMode}
+								fullWidth
+							/>
+						</div>
+
+						<div>
+							<label className="mb-2 block text-xs font-medium text-neutral-300">
+								Output size
 							</label>
 							<Listbox
 								value={size}
 								onChange={setSize}
-								options={sizeOptions}
+								options={SIZE_OPTIONS}
 							/>
 						</div>
 
 						{mode === "color" && (
 							<div>
-								<label className="text-sm text-gray-400 mb-1 block">
-									Background Color
+								<label className="mb-2 block text-xs font-medium text-neutral-300">
+									Background color
 								</label>
 								<div className="flex gap-2">
 									<input
@@ -219,7 +322,8 @@ export default function SquareEditor() {
 										onChange={(e) =>
 											setBgColor(e.target.value)
 										}
-										className="w-12 h-10 bg-transparent border border-white/20 rounded-lg cursor-pointer"
+										aria-label="Pick background color"
+										className="h-9 w-11 shrink-0 cursor-pointer rounded-md border border-neutral-800 bg-[#0c0c0e] p-0.5"
 									/>
 									<input
 										type="text"
@@ -227,50 +331,42 @@ export default function SquareEditor() {
 										onChange={(e) =>
 											setBgColor(e.target.value)
 										}
-										className="flex-1 bg-white/10 border border-white/20 rounded-lg px-4 py-2 text-white focus:border-brand"
+										aria-label="Background color hex"
+										className="min-w-0 flex-1 rounded-md border border-neutral-800 bg-[#0c0c0e] px-3 py-1.5 font-mono text-sm text-white focus:border-brand focus:outline-none"
 									/>
 								</div>
 							</div>
 						)}
+
+						<div className="mt-auto space-y-2 border-t border-neutral-800 pt-4">
+							<button
+								type="button"
+								onClick={processImage}
+								disabled={!file || processing}
+								className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-40"
+							>
+								{processing ? (
+									<>
+										<Loader2 className="h-4 w-4 animate-spin" />
+										<span>Generating…</span>
+									</>
+								) : (
+									<span>Generate square</span>
+								)}
+							</button>
+
+							<button
+								type="button"
+								onClick={download}
+								disabled={!resultUrl}
+								className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-neutral-700 bg-transparent px-4 py-2 text-sm font-medium text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
+							>
+								<Download className="h-4 w-4" />
+								<span>Download PNG</span>
+							</button>
+						</div>
 					</div>
-
-					<button
-						type="button"
-						onClick={processImage}
-						disabled={!file || processing}
-						className="w-full py-3 bg-brand text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed hover:bg-brand/90 transition-colors"
-					>
-						{processing ? "Processing..." : "Generate Square"}
-					</button>
-				</div>
-
-				<ImagePreview
-					url={previewUrl}
-					alt="Original"
-				/>
-			</div>
-
-			{/* Result Section */}
-			<div className="bg-white/5 backdrop-blur-lg rounded-2xl p-6 border border-white/10">
-				<h2 className="text-xl font-semibold text-white mb-6">
-					Result
-				</h2>
-
-				<ImagePreview
-					url={resultUrl}
-					alt="Result"
-				/>
-
-				{resultUrl && (
-					<button
-						type="button"
-						onClick={download}
-						className="w-full mt-4 py-3 bg-white/10 text-white font-medium rounded-xl hover:bg-white/20 transition-colors flex items-center justify-center"
-					>
-						<Download className="w-5 h-5 mr-2" />
-						Download Image
-					</button>
-				)}
+				</aside>
 			</div>
 		</div>
 	);
