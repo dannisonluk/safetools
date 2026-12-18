@@ -14,6 +14,9 @@ import {
 	Camera,
 	Scissors,
 	Highlighter,
+	FileSearch,
+	FileLock2,
+	Stamp,
 } from "lucide-react";
 
 const tools = [
@@ -53,6 +56,30 @@ const tools = [
 			"Permanently black out confidential details before sharing a PDF",
 		icon: Highlighter,
 		link: "/pdfredactor",
+	},
+	{
+		id: "metadatacleaner",
+		title: "Metadata Cleaner",
+		description:
+			"See and strip hidden EXIF, GPS, XMP and document info from photos and PDFs",
+		icon: FileSearch,
+		link: "/metadatacleaner",
+	},
+	{
+		id: "protectpdf",
+		title: "PDF Protector",
+		description:
+			"Add an open password to a PDF with AES-256 encryption, right in your browser",
+		icon: FileLock2,
+		link: "/protectpdf",
+	},
+	{
+		id: "watermark",
+		title: "Watermark",
+		description:
+			"Stamp text or a logo across PDFs and images — tiled or centred, with opacity and rotation",
+		icon: Stamp,
+		link: "/watermark",
 	},
 ];
 

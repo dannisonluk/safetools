@@ -8,6 +8,9 @@ const toolLinks = [
 	{ href: "/everything2pdf", label: "Everything2PDF" },
 	{ href: "/pdfslicer", label: "PDF Slicer" },
 	{ href: "/pdfredactor", label: "PDF Redactor" },
+	{ href: "/metadatacleaner", label: "Metadata Cleaner" },
+	{ href: "/protectpdf", label: "PDF Protector" },
+	{ href: "/watermark", label: "Watermark" },
 ];
 
 const privacyLinks = [

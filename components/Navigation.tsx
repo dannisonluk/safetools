@@ -13,6 +13,9 @@ const navItems = [
 	{ href: "/pdfslicer", label: "PDF Slicer" },
 	{ href: "/pdfredactor", label: "PDF Redactor" },
 	{ href: "/everything2pdf", label: "Everything2PDF" },
+	{ href: "/metadatacleaner", label: "Metadata Cleaner" },
+	{ href: "/protectpdf", label: "PDF Protector" },
+	{ href: "/watermark", label: "Watermark" },
 ];
 
 const GITHUB_URL = "https://github.com/dannisonluk/safetools";
@@ -47,7 +50,7 @@ export default function Navigation() {
 						</span>
 					</Link>
 
-					<div className="hidden lg:flex items-center space-x-8">
+					<div className="hidden xl:flex items-center space-x-7">
 						{navItems.map((item) => (
 							<Link
 								key={item.href}
@@ -80,7 +83,7 @@ export default function Navigation() {
 						aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
 						aria-expanded={mobileMenuOpen}
 						aria-controls="mobile-menu"
-						className="lg:hidden text-white p-2"
+						className="xl:hidden text-white p-2"
 					>
 						{mobileMenuOpen ? (
 							<X className="w-6 h-6" />
@@ -98,7 +101,7 @@ export default function Navigation() {
 						initial={{ opacity: 0, height: 0 }}
 						animate={{ opacity: 1, height: "auto" }}
 						exit={{ opacity: 0, height: 0 }}
-						className="lg:hidden bg-black/95 backdrop-blur-xl border-t border-white/10"
+						className="xl:hidden bg-black/95 backdrop-blur-xl border-t border-white/10"
 					>
 						<div className="px-4 py-4 space-y-2">
 							{navItems.map((item) => (
