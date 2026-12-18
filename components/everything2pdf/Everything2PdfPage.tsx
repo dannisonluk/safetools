@@ -38,7 +38,9 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
 import SegmentedControl from "@/components/shared/SegmentedControl";
+import SendToToolMenu from "@/components/shared/SendToToolMenu";
 import ToolHeader from "@/components/shared/ToolHeader";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import {
@@ -175,8 +177,13 @@ export default function Everything2PdfPage() {
 	const [imagePageSize, setImagePageSize] = useState<ImagePageSize>("a4");
 	const [processing, setProcessing] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [lastResult, setLastResult] = useState<{
+		blob: Blob;
+		filename: string;
+	} | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const itemsRef = useRef<UploadItem[]>([]);
+	const { consumeFile } = useFileHandoff();
 
 	const sensors = useSensors(
 		useSensor(PointerSensor),
@@ -247,10 +254,18 @@ export default function Everything2PdfPage() {
 			);
 			if (accepted.length > 0) {
 				setItems((prev) => [...prev, ...accepted]);
+				setLastResult(null);
 			}
 		},
 		[items.length]
 	);
+
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("everything2pdf");
+		if (!handedOff) return;
+		queueMicrotask(() => handleFiles([handedOff]));
+	}, [consumeFile, handleFiles]);
 
 	const { dragActive, dropHandlers } = useFileDrop({
 		onFiles: handleFiles,
@@ -315,6 +330,7 @@ export default function Everything2PdfPage() {
 				imagePageSize
 			);
 			downloadBlob(pdfBlob, outputFilename);
+			setLastResult({ blob: pdfBlob, filename: outputFilename });
 		} catch (err) {
 			console.error("Error converting/combining files:", err);
 			if (err instanceof InputLimitError) {
@@ -452,7 +468,37 @@ export default function Everything2PdfPage() {
 							</SortableContext>
 						</DndContext>
 
-						<div className="mt-6 flex items-center justify-end border-t border-neutral-800 pt-5">
+						<div className="mt-6 flex flex-col gap-3 border-t border-neutral-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex flex-wrap items-center gap-2">
+								{lastResult && !processing && (
+									<>
+										<span className="font-mono text-xs text-neutral-400">
+											Saved {lastResult.filename} (
+											{formatFileSize(
+												lastResult.blob.size
+											)}
+											)
+										</span>
+										<SendToToolMenu
+											targets={[
+												"pdfslicer",
+												"pdfredactor",
+												"metadatacleaner",
+												"watermark",
+												"protectpdf",
+											]}
+											align="left"
+											getFile={() =>
+												new File(
+													[lastResult.blob],
+													lastResult.filename,
+													{ type: "application/pdf" }
+												)
+											}
+										/>
+									</>
+								)}
+							</div>
 							<button
 								type="button"
 								onClick={handleCombine}

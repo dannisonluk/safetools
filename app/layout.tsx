@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import MotionProvider from "@/components/MotionProvider";
+import { FileHandoffProvider } from "@/components/shared/FileHandoffProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -34,9 +35,11 @@ export default async function RootLayout({
 		>
 			<body className="flex min-h-screen flex-col">
 				<MotionProvider>
-					<Navigation />
-					<main className="flex-1 pt-16">{children}</main>
-					<Footer />
+					<FileHandoffProvider>
+						<Navigation />
+						<main className="flex-1 pt-16">{children}</main>
+						<Footer />
+					</FileHandoffProvider>
 				</MotionProvider>
 			</body>
 		</html>

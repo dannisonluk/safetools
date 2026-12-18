@@ -20,6 +20,7 @@ import {
 
 import DropOverlay from "@/components/shared/DropOverlay";
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
 import ToolHeader from "@/components/shared/ToolHeader";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import {
@@ -56,6 +57,7 @@ export default function MetadataCleanerPage() {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const idRef = useRef(0);
 	const runRef = useRef(0);
+	const { consumeFile } = useFileHandoff();
 
 	// Invalidate any in-flight scan/clean loop when the page unmounts.
 	useEffect(() => {
@@ -137,6 +139,13 @@ export default function MetadataCleanerPage() {
 		},
 		[addFiles],
 	);
+
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("metadatacleaner");
+		if (!handedOff) return;
+		queueMicrotask(() => addFiles([handedOff]));
+	}, [consumeFile, addFiles]);
 
 	const { dragActive, dropHandlers } = useFileDrop({
 		onFiles: addFiles,

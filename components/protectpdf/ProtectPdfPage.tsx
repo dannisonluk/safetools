@@ -37,6 +37,7 @@ import {
 } from "@/utils/protectpdf/protectPdf";
 import DropOverlay from "@/components/shared/DropOverlay";
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
 import ToolHeader from "@/components/shared/ToolHeader";
 import { downloadBlob } from "@/utils/shared/download";
 import { isPdfFile } from "@/utils/shared/fileTypes";
@@ -84,6 +85,7 @@ export default function ProtectPdfPage() {
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const loadTokenRef = useRef(0);
+	const { consumeFile } = useFileHandoff();
 
 	useEffect(() => {
 		return () => {
@@ -144,6 +146,13 @@ export default function ProtectPdfPage() {
 		},
 		[clearForm],
 	);
+
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("protectpdf");
+		if (!handedOff) return;
+		queueMicrotask(() => void loadFile(handedOff));
+	}, [consumeFile, loadFile]);
 
 	const handleFileSelect = useCallback(
 		(e: ChangeEvent<HTMLInputElement>) => {

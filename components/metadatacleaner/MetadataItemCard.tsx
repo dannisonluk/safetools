@@ -18,6 +18,7 @@ import {
 	type MetadataFinding,
 	type ScanResult,
 } from "@/utils/metadatacleaner";
+import SendToToolMenu from "@/components/shared/SendToToolMenu";
 import { downloadBlob } from "@/utils/shared/download";
 
 export type ItemStatus = "scanning" | "ready" | "cleaning" | "done" | "error";
@@ -216,19 +217,33 @@ export default function MetadataItemCard({
 									<span> · nothing to remove</span>
 								)}
 							</div>
-							<button
-								type="button"
-								onClick={() =>
-									downloadBlob(
-										item.result!.blob,
-										item.result!.name
-									)
-								}
-								className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90"
-							>
-								<Download className="h-3.5 w-3.5" />
-								Download
-							</button>
+							<div className="flex flex-wrap items-center gap-2">
+								{isPdf && (
+									<SendToToolMenu
+										targets={["watermark", "protectpdf"]}
+										getFile={() =>
+											new File(
+												[item.result!.blob],
+												item.result!.name,
+												{ type: "application/pdf" }
+											)
+										}
+									/>
+								)}
+								<button
+									type="button"
+									onClick={() =>
+										downloadBlob(
+											item.result!.blob,
+											item.result!.name
+										)
+									}
+									className="inline-flex items-center gap-1.5 rounded-md bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90"
+								>
+									<Download className="h-3.5 w-3.5" />
+									Download
+								</button>
+							</div>
 						</div>
 					)}
 				</div>

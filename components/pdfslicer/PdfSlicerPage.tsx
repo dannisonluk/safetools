@@ -35,6 +35,8 @@ import {
 } from "@/utils/shared/limits";
 import DropOverlay from "@/components/shared/DropOverlay";
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
+import SendToToolMenu from "@/components/shared/SendToToolMenu";
 import ToolHeader from "@/components/shared/ToolHeader";
 import { useFileDrop } from "@/hooks/useFileDrop";
 import PageThumbnail from "./PageThumbnail";
@@ -49,10 +51,15 @@ export default function PdfSlicerPage() {
 	const [loading, setLoading] = useState(false);
 	const [processing, setProcessing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [lastResult, setLastResult] = useState<{
+		blob: Blob;
+		filename: string;
+	} | null>(null);
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const loadTokenRef = useRef(0);
 	const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
+	const { consumeFile } = useFileHandoff();
 
 	// Destroy the active pdf.js document when the page unmounts.
 	useEffect(() => {
@@ -86,6 +93,7 @@ export default function PdfSlicerPage() {
 		setRangeError(null);
 		setRangeInput("");
 		setSelected(new Set());
+		setLastResult(null);
 
 		const previous = pdfDocRef.current;
 		pdfDocRef.current = null;
@@ -161,8 +169,16 @@ export default function PdfSlicerPage() {
 		setRangeError(null);
 		setError(null);
 		setLoading(false);
+		setLastResult(null);
 		if (doc) void doc.destroy();
 	}, []);
+
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("pdfslicer");
+		if (!handedOff) return;
+		queueMicrotask(() => void loadFile(handedOff));
+	}, [consumeFile, loadFile]);
 
 	const handleFileSelect = useCallback(
 		(e: ChangeEvent<HTMLInputElement>) => {
@@ -236,7 +252,9 @@ export default function PdfSlicerPage() {
 		try {
 			const indices = Array.from(selected).sort((a, b) => a - b);
 			const blob = await extractPages(file, indices);
-			downloadBlob(blob, getSlicedFileName(file.name));
+			const filename = getSlicedFileName(file.name);
+			downloadBlob(blob, filename);
+			setLastResult({ blob, filename });
 		} catch (err) {
 			console.error("Failed to extract pages:", err);
 			if (err instanceof EncryptedPdfError) {
@@ -489,32 +507,51 @@ export default function PdfSlicerPage() {
 										Output: {outputName}
 									</p>
 								</div>
-								<button
-									type="button"
-									onClick={handleExtract}
-									disabled={
-										selectedCount === 0 || processing
-									}
-									className="flex items-center justify-center rounded-xl bg-brand px-6 py-3 font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-								>
-									{processing ? (
-										<>
-											<Loader2 className="mr-2 h-5 w-5 animate-spin" />
-											Creating PDF…
-										</>
-									) : (
-										<>
-											<Download className="mr-2 h-5 w-5" />
-											{selectedCount === 0
-												? "Extract Pages"
-												: `Extract ${selectedCount} Page${
-														selectedCount === 1
-															? ""
-															: "s"
-													}`}
-										</>
+								<div className="flex flex-wrap items-center gap-2">
+									{lastResult && !processing && (
+										<SendToToolMenu
+											targets={[
+												"pdfredactor",
+												"metadatacleaner",
+												"watermark",
+												"protectpdf",
+											]}
+											getFile={() =>
+												new File(
+													[lastResult.blob],
+													lastResult.filename,
+													{ type: "application/pdf" }
+												)
+											}
+										/>
 									)}
-								</button>
+									<button
+										type="button"
+										onClick={handleExtract}
+										disabled={
+											selectedCount === 0 || processing
+										}
+										className="flex items-center justify-center rounded-xl bg-brand px-6 py-3 font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+									>
+										{processing ? (
+											<>
+												<Loader2 className="mr-2 h-5 w-5 animate-spin" />
+												Creating PDF…
+											</>
+										) : (
+											<>
+												<Download className="mr-2 h-5 w-5" />
+												{selectedCount === 0
+													? "Extract Pages"
+													: `Extract ${selectedCount} Page${
+															selectedCount === 1
+																? ""
+																: "s"
+														}`}
+											</>
+										)}
+									</button>
+								</div>
 							</div>
 						</div>
 					</>

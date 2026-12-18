@@ -27,6 +27,8 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 
 import DropOverlay from "@/components/shared/DropOverlay";
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
+import SendToToolMenu from "@/components/shared/SendToToolMenu";
 import ToolHeader from "@/components/shared/ToolHeader";
 import { loadPdfJs } from "@/utils/shared/pdfjs";
 import { downloadBlob } from "@/utils/shared/download";
@@ -168,6 +170,7 @@ export default function WatermarkPage() {
 	const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
 	const bitmapRef = useRef<ImageBitmap | null>(null);
 	const logoRef = useRef<LogoState | null>(null);
+	const { consumeFile } = useFileHandoff();
 
 	useEffect(() => {
 		return () => {
@@ -339,6 +342,13 @@ export default function WatermarkPage() {
 		},
 		[cleanupSource],
 	);
+
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("watermark");
+		if (!handedOff) return;
+		queueMicrotask(() => void loadFile(handedOff));
+	}, [consumeFile, loadFile]);
 
 	const handleFileSelect = useCallback(
 		(e: ChangeEvent<HTMLInputElement>) => {
@@ -751,19 +761,35 @@ export default function WatermarkPage() {
 											{formatFileSize(result.blob.size)}
 										</p>
 									</div>
-									<button
-										type="button"
-										onClick={() =>
-											downloadBlob(
-												result.blob,
-												result.name,
-											)
-										}
-										className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-brand/60"
-									>
-										<Download className="h-4 w-4" />
-										Download again
-									</button>
+									<div className="flex flex-wrap items-center gap-2">
+										{source.kind === "pdf" && (
+											<SendToToolMenu
+												targets={["protectpdf"]}
+												getFile={() =>
+													new File(
+														[result.blob],
+														result.name,
+														{
+															type: "application/pdf",
+														}
+													)
+												}
+											/>
+										)}
+										<button
+											type="button"
+											onClick={() =>
+												downloadBlob(
+													result.blob,
+													result.name
+												)
+											}
+											className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:border-brand/60"
+										>
+											<Download className="h-4 w-4" />
+											Download again
+										</button>
+									</div>
 								</div>
 							)}
 						</div>

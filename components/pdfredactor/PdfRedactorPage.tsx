@@ -54,6 +54,8 @@ import {
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import DropOverlay from "@/components/shared/DropOverlay";
 import ErrorBanner from "@/components/shared/ErrorBanner";
+import { useFileHandoff } from "@/components/shared/FileHandoffProvider";
+import SendToToolMenu from "@/components/shared/SendToToolMenu";
 import ToolHeader from "@/components/shared/ToolHeader";
 import RedactionStage from "./RedactionStage";
 import RedactionPageThumbnail from "./RedactionPageThumbnail";
@@ -98,6 +100,7 @@ export default function PdfRedactorPage() {
 	const [error, setError] = useState<string | null>(null);
 	const [exportError, setExportError] = useState<string | null>(null);
 	const [exportResult, setExportResult] = useState<{
+		blob: Blob;
 		filename: string;
 		size: number;
 	} | null>(null);
@@ -115,6 +118,7 @@ export default function PdfRedactorPage() {
 	const loadTokenRef = useRef(0);
 	const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
 	const totalRedactionsRef = useRef(0);
+	const { consumeFile } = useFileHandoff();
 
 	const totalRedactions = useMemo(
 		() =>
@@ -411,6 +415,13 @@ export default function PdfRedactorPage() {
 		}
 	}, [loadFile, pendingConfirm, performReset]);
 
+	// Accept a PDF passed from another tool in memory.
+	useEffect(() => {
+		const handedOff = consumeFile("pdfredactor");
+		if (!handedOff) return;
+		queueMicrotask(() => void loadFile(handedOff));
+	}, [consumeFile, loadFile]);
+
 	const handleFileSelect = useCallback(
 		(e: ChangeEvent<HTMLInputElement>) => {
 			const picked = e.target.files?.[0];
@@ -673,7 +684,11 @@ export default function PdfRedactorPage() {
 			});
 			const filename = getRedactedFileName(file.name);
 			downloadBlob(result.blob, filename);
-			setExportResult({ filename, size: result.blob.size });
+			setExportResult({
+				blob: result.blob,
+				filename,
+				size: result.blob.size,
+			});
 		} catch (err) {
 			console.error("Failed to redact PDF:", err);
 			const name = (err as { name?: string } | null)?.name;
@@ -1249,18 +1264,38 @@ export default function PdfRedactorPage() {
 									)}
 
 									{exportResult && !exporting && (
-										<div className="mt-4 flex items-start gap-2 rounded-lg border border-brand/30 bg-brand/10 p-3 text-xs text-gray-200">
-											<CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-											<div className="min-w-0">
-												<p className="font-medium text-gray-200">
-													Redacted PDF downloaded
-												</p>
-												<p className="mt-0.5 break-all text-gray-200">
-													{exportResult.filename} •{" "}
-													{formatFileSize(
-														exportResult.size
-													)}
-												</p>
+										<div className="mt-4 rounded-lg border border-brand/30 bg-brand/10 p-3 text-xs text-gray-200">
+											<div className="flex items-start gap-2">
+												<CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+												<div className="min-w-0">
+													<p className="font-medium text-gray-200">
+														Redacted PDF downloaded
+													</p>
+													<p className="mt-0.5 break-all text-gray-200">
+														{exportResult.filename}{" "}
+														•{" "}
+														{formatFileSize(
+															exportResult.size
+														)}
+													</p>
+												</div>
+											</div>
+											<div className="mt-2.5 flex justify-end">
+												<SendToToolMenu
+													targets={[
+														"watermark",
+														"protectpdf",
+													]}
+													getFile={() =>
+														new File(
+															[exportResult.blob],
+															exportResult.filename,
+															{
+																type: "application/pdf",
+															}
+														)
+													}
+												/>
 											</div>
 										</div>
 									)}
