@@ -152,14 +152,14 @@ export default function HomePage() {
 										key={category.id}
 										aria-labelledby={`cat-${category.id}`}
 									>
-										<div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+										<div className="mb-4">
 											<h2
 												id={`cat-${category.id}`}
 												className="text-sm font-semibold text-white"
 											>
 												{category.label}
 											</h2>
-											<p className="text-xs text-neutral-500">
+											<p className="mt-0.5 text-xs text-neutral-400">
 												{category.description}
 											</p>
 										</div>
