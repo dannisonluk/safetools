@@ -7,16 +7,13 @@ import React, {
 	useEffect,
 	useMemo,
 	ChangeEvent,
-	DragEvent,
 } from "react";
-import { motion } from "framer-motion";
 import {
 	Download,
 	FilePlus2,
 	FileText,
 	Loader2,
 	Scissors,
-	Shield,
 	X,
 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
@@ -30,12 +27,16 @@ import {
 	isPdfFile,
 	parsePageRanges,
 } from "@/utils/pdfslicer/pdfSlicer";
-import { loadPdfJs } from "@/utils/pdfslicer/pdfjs";
+import { loadPdfJs } from "@/utils/shared/pdfjs";
 import {
 	assertFileSize,
 	assertPdfPageCount,
 	InputLimitError,
 } from "@/utils/shared/limits";
+import DropOverlay from "@/components/shared/DropOverlay";
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import ToolHeader from "@/components/shared/ToolHeader";
+import { useFileDrop } from "@/hooks/useFileDrop";
 import PageThumbnail from "./PageThumbnail";
 
 export default function PdfSlicerPage() {
@@ -47,7 +48,6 @@ export default function PdfSlicerPage() {
 	const [rangeError, setRangeError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [processing, setProcessing] = useState(false);
-	const [dragActive, setDragActive] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -173,37 +173,15 @@ export default function PdfSlicerPage() {
 		[loadFile]
 	);
 
-	const handleDragEnter = useCallback((e: DragEvent<HTMLDivElement>) => {
-		if (!e.dataTransfer?.types?.includes("Files")) return;
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(true);
-	}, []);
-
-	const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
-		if (!e.dataTransfer?.types?.includes("Files")) return;
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(true);
-	}, []);
-
-	const handleDragLeave = useCallback((e: DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		e.stopPropagation();
-		if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-		setDragActive(false);
-	}, []);
-
-	const handleDrop = useCallback(
-		(e: DragEvent<HTMLDivElement>) => {
-			e.preventDefault();
-			e.stopPropagation();
-			setDragActive(false);
-			const dropped = e.dataTransfer.files?.[0];
-			if (dropped) void loadFile(dropped);
-		},
-		[loadFile]
-	);
+	const { dragActive, dropHandlers } = useFileDrop({
+		onFiles: useCallback(
+			(files: File[]) => {
+				if (files[0]) void loadFile(files[0]);
+			},
+			[loadFile]
+		),
+		disabled: processing,
+	});
 
 	const allIndices = useMemo(
 		() => Array.from({ length: pageCount }, (_, i) => i),
@@ -280,26 +258,18 @@ export default function PdfSlicerPage() {
 
 	return (
 		<div
-			className="relative min-h-[calc(100vh-64px)] bg-black"
-			onDragEnter={handleDragEnter}
-			onDragOver={handleDragOver}
-			onDragLeave={handleDragLeave}
-			onDrop={handleDrop}
+			className="relative min-h-[calc(100vh-4rem)] bg-black"
+			{...dropHandlers}
 		>
-
-			{/* Drop overlay when dragging a file anywhere over the page */}
-			{dragActive && (
-				<div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center border-4 border-brand/60 bg-brand/10">
-					<div className="rounded-xl border border-brand/40 bg-black/80 px-6 py-4 text-center">
-						<FilePlus2 className="mx-auto mb-2 h-8 w-8 text-brand" />
-						<p className="font-medium text-white">
-							{pdfDoc
-								? "Drop to replace the current PDF"
-								: "Drop your PDF here"}
-						</p>
-					</div>
-				</div>
-			)}
+			<DropOverlay
+				active={dragActive}
+				label={
+					pdfDoc
+						? "Drop to replace the current PDF"
+						: "Drop your PDF here"
+				}
+				icon={FilePlus2}
+			/>
 
 			<input
 				ref={fileInputRef}
@@ -309,92 +279,56 @@ export default function PdfSlicerPage() {
 				className="hidden"
 			/>
 
-			<div className="relative mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-				{/* Header */}
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					animate={{ opacity: 1, y: 0 }}
-					className="mb-8"
-				>
-					<h1 className="mb-2 text-4xl font-bold text-white">
-						PDF Slicer
-					</h1>
-					<p className="text-gray-400">
-						Keep only the pages you want — everything else is cut
-						out. Every kept page stays complete, at its original
-						size and quality.
-					</p>
-				</motion.div>
-
-				{/* Privacy Badge */}
-				<motion.div
-					initial={{ opacity: 0, scale: 0.9 }}
-					animate={{ opacity: 1, scale: 1 }}
-					className="mb-6 inline-flex items-center rounded-xl border border-brand/20 bg-brand/10 px-4 py-2"
-				>
-					<Shield className="mr-2 h-4 w-4 text-brand" />
-					<span className="text-sm text-gray-200">
-						Processing locally • No uploads • No AI training
-					</span>
-				</motion.div>
+			<div className="relative mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+				<ToolHeader
+					title="PDF Slicer"
+					description="Keep only the pages you want — everything else is cut out. Every kept page stays complete at its original size and quality."
+				/>
 
 				{/* Error Banner */}
 				{error && (
-					<div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-						<span className="flex-1">{error}</span>
-						<button
-							type="button"
-							onClick={() => setError(null)}
-							aria-label="Dismiss error"
-							className="text-red-300/70 transition-colors hover:text-red-200"
-						>
-							<X className="h-4 w-4" />
-						</button>
-					</div>
+					<ErrorBanner
+						message={error}
+						onDismiss={() => setError(null)}
+						className="mb-4"
+					/>
 				)}
 
 				{/* Upload Section */}
 				{!pdfDoc && (
 					<div
-						className={`rounded-xl border-2 border-dashed p-8 text-center transition-all ${
+						className={`rounded-lg border border-dashed p-8 text-center transition-colors ${
 							dragActive
 								? "border-brand bg-brand/10"
-								: "border-white/20 hover:border-brand/50"
+								: "border-neutral-700 bg-[#0a0a0c] hover:border-neutral-500"
 						}`}
 					>
 						{loading ? (
 							<>
-								<Loader2 className="mx-auto mb-4 h-12 w-12 animate-spin text-brand" />
-								<p className="text-white">Reading PDF…</p>
-								<p className="mt-1 text-sm text-gray-400">
-									Pages are loaded right in your browser
+								<Loader2 className="mx-auto mb-3 h-7 w-7 animate-spin text-brand" />
+								<p className="text-sm font-medium text-white">Reading PDF…</p>
+								<p className="mt-1 text-xs text-neutral-500">
+									Loading pages in your browser
 								</p>
 							</>
 						) : (
 							<>
-								<Scissors className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-								<p className="mb-2 text-white">
-									Drag &amp; drop a PDF file here
+								<Scissors className="mx-auto mb-3 h-7 w-7 text-neutral-500" />
+								<p className="text-sm font-medium text-white">
+									Drop a PDF file here
 								</p>
-								<p className="mb-4 text-sm text-gray-400">
-									or
+								<p className="mt-1 max-w-lg mx-auto text-xs text-neutral-500">
+									PDFs with copy or print restrictions that open without a password are unlocked locally so pages can be extracted.
 								</p>
 								<button
 									type="button"
 									onClick={() =>
 										fileInputRef.current?.click()
 									}
-									className="rounded-lg bg-brand px-6 py-2 font-medium text-white transition-colors hover:bg-brand/90"
+									className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
 								>
-									Browse Files
+									Select file
 								</button>
-								<p className="mt-4 text-xs text-gray-400">
-									PDFs that open without a password but carry
-									copy or print restrictions are decrypted in
-									your browser so their pages can be
-									extracted. Only process documents you have
-									the right to edit.
-								</p>
 							</>
 						)}
 					</div>
@@ -403,13 +337,9 @@ export default function PdfSlicerPage() {
 				{pdfDoc && file && (
 					<>
 						{/* File summary */}
-						<motion.div
-							initial={{ opacity: 0, y: 10 }}
-							animate={{ opacity: 1, y: 0 }}
-							className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4"
-						>
-							<div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-brand">
-								<FileText className="h-5 w-5 text-white" />
+						<div className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-800 bg-[#0c0c0e] p-4">
+							<div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md border border-neutral-800 bg-neutral-900">
+								<FileText className="h-5 w-5 text-neutral-300" />
 							</div>
 							<div className="min-w-0 flex-1">
 								<p className="truncate text-sm font-medium text-white">
@@ -439,7 +369,7 @@ export default function PdfSlicerPage() {
 									<X className="h-4 w-4" />
 								</button>
 							</div>
-						</motion.div>
+						</div>
 
 						{/* Range + selection controls */}
 						<div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
@@ -590,19 +520,6 @@ export default function PdfSlicerPage() {
 					</>
 				)}
 
-				{/* Privacy Reminder */}
-				<motion.div
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ delay: 0.5 }}
-					className="mt-12 text-center"
-				>
-					<div className="inline-flex items-center text-sm text-gray-400">
-						<Shield className="mr-2 h-4 w-4" />
-						All processing happens locally • Your documents never
-						leave your device
-					</div>
-				</motion.div>
 			</div>
 		</div>
 	);

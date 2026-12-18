@@ -1,5 +1,5 @@
-import PrivacyPage from '@/components/instasquare/PrivacyPage';
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <PrivacyPage />;
+	redirect("/privacy");
 }

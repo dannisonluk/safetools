@@ -21,7 +21,6 @@ import {
 	KeyRound,
 	Loader2,
 	Lock,
-	Shield,
 	ShieldCheck,
 	X,
 } from "lucide-react";
@@ -36,6 +35,9 @@ import {
 	type PdfSourceInfo,
 	type ProtectPdfResult,
 } from "@/utils/protectpdf/protectPdf";
+import DropOverlay from "@/components/shared/DropOverlay";
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import ToolHeader from "@/components/shared/ToolHeader";
 import { downloadBlob } from "@/utils/shared/download";
 import { isPdfFile } from "@/utils/shared/fileTypes";
 import {
@@ -287,18 +289,15 @@ export default function ProtectPdfPage() {
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
 		>
-			{dragActive && (
-				<div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center border-4 border-brand/60 bg-brand/10">
-					<div className="rounded-xl border border-brand/40 bg-black/80 px-6 py-4 text-center">
-						<FileLock2 className="mx-auto mb-2 h-8 w-8 text-brand" />
-						<p className="font-medium text-white">
-							{file
-								? "Drop to replace the current PDF"
-								: "Drop your PDF here"}
-						</p>
-					</div>
-				</div>
-			)}
+			<DropOverlay
+				active={dragActive}
+				label={
+					file
+						? "Drop to replace the current PDF"
+						: "Drop your PDF here"
+				}
+				icon={FileLock2}
+			/>
 
 			<input
 				ref={fileInputRef}
@@ -308,88 +307,56 @@ export default function ProtectPdfPage() {
 				className="hidden"
 			/>
 
-			<div className="relative mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					animate={{ opacity: 1, y: 0 }}
-					className="mb-8"
-				>
-					<h1 className="mb-2 text-4xl font-bold text-white">
-						PDF Protector
-					</h1>
-					<p className="text-gray-400">
-						Add an open password to a PDF with AES-256 encryption.
-						Everything happens in your browser — the file and the
-						password never leave your device.
-					</p>
-				</motion.div>
-
-				<motion.div
-					initial={{ opacity: 0, scale: 0.9 }}
-					animate={{ opacity: 1, scale: 1 }}
-					className="mb-6 inline-flex items-center rounded-xl border border-brand/20 bg-brand/10 px-4 py-2"
-				>
-					<Shield className="mr-2 h-4 w-4 text-brand" />
-					<span className="text-sm text-gray-200">
-						Processing locally • No uploads • No AI training
-					</span>
-				</motion.div>
+			<div className="relative mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+				<ToolHeader
+					title="PDF Protector"
+					description="Add or replace an open password on a PDF using AES-256 encryption. Print and copy permissions stay open."
+					privacyMessage="The file and password stay in your browser and never leave this device."
+				/>
 
 				{error && (
-					<div
-						role="alert"
-						className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-					>
-						<span className="flex-1">{error}</span>
-						<button
-							type="button"
-							onClick={() => setError(null)}
-							aria-label="Dismiss error"
-							className="text-red-300/70 transition-colors hover:text-red-200"
-						>
-							<X className="h-4 w-4" />
-						</button>
-					</div>
+					<ErrorBanner
+						message={error}
+						onDismiss={() => setError(null)}
+						className="mb-4"
+					/>
 				)}
 
 				{!file && (
 					<div
-						className={`rounded-xl border-2 border-dashed p-8 text-center transition-all ${
+						className={`rounded-lg border border-dashed p-8 text-center transition-colors ${
 							dragActive
 								? "border-brand bg-brand/10"
-								: "border-white/20 hover:border-brand/50"
+								: "border-neutral-700 bg-[#0a0a0c] hover:border-neutral-500"
 						}`}
 					>
 						{loading ? (
 							<>
-								<Loader2 className="mx-auto mb-4 h-12 w-12 animate-spin text-brand" />
-								<p className="text-white">Reading PDF…</p>
-								<p className="mt-1 text-sm text-gray-400">
-									The file is opened right in your browser
+								<Loader2 className="mx-auto mb-3 h-7 w-7 animate-spin text-brand" />
+								<p className="text-sm font-medium text-white">Reading PDF…</p>
+								<p className="mt-1 text-xs text-neutral-500">
+									Opening locally in your browser
 								</p>
 							</>
 						) : (
 							<>
-								<FileLock2 className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-								<p className="mb-2 text-white">
-									Drag &amp; drop a PDF file here
+								<FileLock2 className="mx-auto mb-3 h-7 w-7 text-neutral-500" />
+								<p className="text-sm font-medium text-white">
+									Drop a PDF file here
 								</p>
-								<p className="mb-4 text-sm text-gray-400">
-									or
+								<p className="mt-1 text-xs text-neutral-500">
+									Up to {formatLimitBytes(MAX_FILE_SIZE_BYTES)}{" "}
+									· AES-256 encryption
 								</p>
 								<button
 									type="button"
 									onClick={() =>
 										fileInputRef.current?.click()
 									}
-									className="rounded-lg bg-brand px-6 py-2 font-medium text-white transition-colors hover:bg-brand/90"
+									className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
 								>
-									Browse Files
+									Select file
 								</button>
-								<p className="mt-4 text-xs text-gray-400">
-									Up to {formatLimitBytes(MAX_FILE_SIZE_BYTES)}{" "}
-									per file · AES-256 encryption
-								</p>
 							</>
 						)}
 					</div>
@@ -786,19 +753,6 @@ export default function ProtectPdfPage() {
 						</li>
 					</ul>
 				</section>
-
-				<motion.div
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ delay: 0.5 }}
-					className="mt-12 text-center"
-				>
-					<div className="inline-flex items-center text-sm text-gray-400">
-						<Shield className="mr-2 h-4 w-4" />
-						All processing happens locally • Your documents never
-						leave your device
-					</div>
-				</motion.div>
 			</div>
 		</div>
 	);

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-	title: "InstaSquare",
+	title: {
+		default: "InstaSquare",
+		template: "%s - Safetools",
+	},
 	description:
 		"Edit and optimize your Instagram photos with complete privacy. All processing happens locally in your browser.",
 	keywords:

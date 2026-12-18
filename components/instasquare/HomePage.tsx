@@ -2,112 +2,89 @@
 
 import React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-	Shield,
-	Lock,
-	Zap,
-	Sparkles,
-	ChevronRight,
-	BookOpen,
-} from "lucide-react";
+import { ArrowRight, BookOpen, Crop, Lock, Shield, Zap } from "lucide-react";
 
-const features = [
+const specs = [
 	{
-		title: "100% Private",
+		title: "Local processing",
 		description:
-			"All processing happens in your browser. No uploads, no storage, no AI training.",
+			"Images are rendered on an in-browser canvas. Nothing leaves your device.",
 		icon: Lock,
 	},
 	{
-		title: "Lightning Fast",
+		title: "Direct export",
 		description:
-			"Instant processing with no server delays. Edit and download in seconds.",
+			"Preview changes instantly and export PNG files up to 4K resolution.",
 		icon: Zap,
 	},
 	{
-		title: "Pro Features",
+		title: "Square & stitch",
 		description:
-			"Multiple square modes, image stitching, and high-quality exports up to 4K.",
-		icon: Sparkles,
+			"Crop, colour-fill, blur-fill, or stitch two photos side by side or stacked.",
+		icon: Crop,
 	},
 ];
 
 export default function HomePage() {
 	return (
-		<div className="bg-black">
-			<div className="min-h-[calc(100vh-64px)] bg-black relative overflow-hidden flex items-center">
-				<div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full my-8 md:mb-0">
-					<motion.div
-						initial={{ opacity: 0, y: 20 }}
-						animate={{ opacity: 1, y: 0 }}
-						className="text-center"
-					>
-						<h1 className="text-3xl lg:text-7xl font-bold text-white mb-6">
-							<span className="mb-2 block text-5xl lg:text-7xl text-brand">
-								No AI Dataset
-							</span>
-							Format your photos
-						</h1>
+		<div className="min-h-[calc(100vh-4rem)] bg-black">
+			<div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+				<header className="border-b border-neutral-800 pb-10">
+					<p className="font-mono text-xs text-neutral-500">
+						/instasquare
+					</p>
+					<h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+						InstaSquare
+					</h1>
+					<p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
+						Format photos into square frames or stitch two images
+						together for social posts. Everything runs locally on
+						your device with no uploads or watermarks.
+					</p>
 
-						<p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
-							Image formatting for Instagram Posts. Create perfect
-							squares, combine photos, while keeping your photos
-							100% private.
-						</p>
-
-						<div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
-							<Link
-								href="/instasquare/editor"
-								className="inline-flex items-center justify-center px-8 py-4 bg-brand text-white font-semibold rounded-xl hover:bg-brand/90 transition-colors"
-							>
-								Start Editing
-								<ChevronRight className="ml-2 w-5 h-5" />
-							</Link>
-							<Link
-								href="/instasquare/privacy"
-								className="inline-flex items-center justify-center px-8 py-4 bg-white/10 text-white font-semibold rounded-xl hover:bg-white/20 transition-colors"
-							>
-								<Shield className="mr-2 w-5 h-5" />
-								Privacy First
-							</Link>
-						</div>
-
-						<div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16">
-							{features.map((feature, index) => {
-								const Icon = feature.icon;
-								return (
-									<motion.div
-										key={feature.title}
-										initial={{ opacity: 0, y: 20 }}
-										animate={{ opacity: 1, y: 0 }}
-										transition={{ delay: 0.1 * (index + 1) }}
-										className="bg-white/5 rounded-2xl p-6 border border-white/10"
-									>
-										<div className="flex items-center justify-center mb-3">
-											<div className="w-10 h-10 bg-brand/15 rounded-lg flex items-center justify-center mr-3">
-												<Icon className="w-5 h-5 text-brand" />
-											</div>
-											<h2 className="text-lg font-semibold text-white">
-												{feature.title}
-											</h2>
-										</div>
-										<p className="text-gray-400 text-sm">
-											{feature.description}
-										</p>
-									</motion.div>
-								);
-							})}
-						</div>
-
+					<div className="mt-7 flex flex-wrap items-center gap-3">
+						<Link
+							href="/instasquare/editor"
+							className="inline-flex items-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+						>
+							<span>Open Editor</span>
+							<ArrowRight className="h-4 w-4" />
+						</Link>
+						<Link
+							href="/privacy"
+							className="inline-flex items-center gap-2 rounded-md border border-neutral-800 bg-[#0c0c0e] px-5 py-2.5 text-sm font-medium text-neutral-200 transition-colors hover:border-neutral-600 hover:text-white"
+						>
+							<Shield className="h-4 w-4 text-neutral-400" />
+							<span>Privacy details</span>
+						</Link>
 						<Link
 							href="/instasquare/how-to-use"
-							className="mt-10 inline-flex items-center text-sm font-medium text-gray-300 hover:text-white transition-colors"
+							className="inline-flex items-center gap-2 px-3 py-2.5 text-sm text-neutral-400 transition-colors hover:text-white"
 						>
-							<BookOpen className="mr-2 w-4 h-4 text-brand" />
-							How to use InstaSquare
+							<BookOpen className="h-4 w-4" />
+							<span>Guide</span>
 						</Link>
-					</motion.div>
+					</div>
+				</header>
+
+				<div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
+					{specs.map((item) => {
+						const Icon = item.icon;
+						return (
+							<div
+								key={item.title}
+								className="rounded-lg border border-neutral-800 bg-[#0a0a0c] p-5"
+							>
+								<Icon className="h-4 w-4 text-neutral-400" />
+								<h2 className="mt-3 text-sm font-medium text-white">
+									{item.title}
+								</h2>
+								<p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
+									{item.description}
+								</p>
+							</div>
+						);
+					})}
 				</div>
 			</div>
 		</div>

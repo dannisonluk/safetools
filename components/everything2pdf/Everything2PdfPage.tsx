@@ -1,41 +1,54 @@
 "use client";
 
 import React, {
-	useState,
 	useCallback,
-	useRef,
 	useEffect,
-	ChangeEvent,
-	DragEvent,
+	useRef,
+	useState,
+	type ChangeEvent,
 } from "react";
-import { motion } from "framer-motion";
 import {
-	Download,
-	FileText,
-	Image as ImageIcon,
-	Shield,
-	X,
-	ChevronUp,
 	ChevronDown,
+	ChevronUp,
+	Download,
 	FilePlus2,
+	FileText,
+	GripVertical,
+	Image as ImageIcon,
+	Loader2,
 	Trash2,
+	X,
 } from "lucide-react";
-import { DragEndEvent, DndContext, closestCenter } from "@dnd-kit/core";
+import {
+	closestCenter,
+	DndContext,
+	KeyboardSensor,
+	PointerSensor,
+	useSensor,
+	useSensors,
+	type DragEndEvent,
+} from "@dnd-kit/core";
 import {
 	arrayMove,
 	SortableContext,
+	sortableKeyboardCoordinates,
 	useSortable,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import SegmentedControl from "@/components/shared/SegmentedControl";
+import ToolHeader from "@/components/shared/ToolHeader";
+import { useFileDrop } from "@/hooks/useFileDrop";
 import {
 	combineEverythingToPdf,
 	downloadBlob,
 	isImageFile,
 	isSupportedFile,
-	ImagePageSize,
+	type ImagePageSize,
 } from "@/utils/everything2pdf/converter";
+import { formatFileSize } from "@/utils/shared/format";
 import {
 	assertFileSize,
 	InputLimitError,
@@ -53,12 +66,14 @@ interface UploadItem {
 
 function SortableItem({
 	item,
+	index,
 	onRemove,
 	onMove,
 	isFirst,
 	isLast,
 }: {
 	item: UploadItem;
+	index: number;
 	onRemove: (id: string) => void;
 	onMove: (id: string, direction: "up" | "down") => void;
 	isFirst: boolean;
@@ -73,88 +88,102 @@ function SortableItem({
 	};
 
 	return (
-		<motion.div
+		<div
 			ref={setNodeRef}
 			style={style}
-			className="bg-black/30 rounded-lg p-3 flex items-center justify-between group border border-gray-500/60"
-			initial={{ opacity: 0, x: -20 }}
-			animate={{ opacity: 1, x: 0 }}
+			className="flex items-center justify-between gap-2 rounded-md border border-neutral-800 bg-[#0c0c0e] px-3 py-2.5 transition-colors hover:border-neutral-700"
 		>
 			<div
-				className="flex items-center flex-1 min-w-0 pr-2 cursor-grab active:cursor-grabbing"
+				className="flex min-w-0 flex-1 cursor-grab items-center gap-3 active:cursor-grabbing"
 				{...attributes}
 				{...listeners}
 			>
+				<GripVertical className="h-4 w-4 shrink-0 text-neutral-600" />
+				<span className="w-5 shrink-0 font-mono text-xs text-neutral-500">
+					{String(index + 1).padStart(2, "0")}
+				</span>
 				{item.kind === "image" && item.previewUrl ? (
+					// Object URL preview generated locally in the browser; Next Image optimization does not apply.
+					// eslint-disable-next-line @next/next/no-img-element
 					<img
 						src={item.previewUrl}
 						alt={item.name}
-						className="w-9 h-9 rounded object-cover mr-3 flex-shrink-0 border border-white/10"
+						className="h-8 w-8 shrink-0 rounded border border-neutral-800 object-cover"
 					/>
 				) : item.kind === "image" ? (
-					<ImageIcon className="w-5 h-5 text-brand mr-3 flex-shrink-0" />
+					<ImageIcon className="h-4 w-4 shrink-0 text-neutral-400" />
 				) : (
-					<FileText className="w-5 h-5 text-brand mr-3 flex-shrink-0" />
+					<FileText className="h-4 w-4 shrink-0 text-neutral-400" />
 				)}
 				<div className="min-w-0">
 					<div className="flex items-center gap-2">
-						<p className="text-white text-sm truncate">{item.name}</p>
-						<span
-							className={`text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${
-								item.kind === "image"
-									? "bg-brand/20 text-gray-200"
-									: "bg-brand/20 text-gray-200"
-							}`}
-						>
+						<p className="truncate text-sm text-white">
+							{item.name}
+						</p>
+						<span className="shrink-0 rounded border border-neutral-800 bg-neutral-900 px-1.5 py-0.5 font-mono text-[10px] uppercase text-neutral-400">
 							{item.kind}
 						</span>
 					</div>
-					<p className="text-gray-400 text-xs">
-						{(item.size / 1024).toFixed(1)} KB
+					<p className="font-mono text-xs text-neutral-500">
+						{formatFileSize(item.size)}
 					</p>
 				</div>
 			</div>
 
-			<div className="flex items-center space-x-2 flex-shrink-0">
+			<div className="flex shrink-0 items-center gap-0.5">
 				<button
 					type="button"
 					onClick={() => onMove(item.id, "up")}
 					disabled={isFirst}
-					className="p-1 text-gray-400 hover:text-brand disabled:opacity-30"
-					aria-label="Move up"
+					aria-label={`Move ${item.name} up`}
+					className="rounded p-1.5 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
 				>
-					<ChevronUp className="w-4 h-4" />
+					<ChevronUp className="h-4 w-4" />
 				</button>
 				<button
 					type="button"
 					onClick={() => onMove(item.id, "down")}
 					disabled={isLast}
-					className="p-1 text-gray-400 hover:text-brand disabled:opacity-30"
-					aria-label="Move down"
+					aria-label={`Move ${item.name} down`}
+					className="rounded p-1.5 text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
 				>
-					<ChevronDown className="w-4 h-4" />
+					<ChevronDown className="h-4 w-4" />
 				</button>
 				<button
 					type="button"
 					onClick={() => onRemove(item.id)}
-					className="p-1 text-gray-400 hover:text-red-400"
-					aria-label="Remove file"
+					aria-label={`Remove ${item.name}`}
+					className="rounded p-1.5 text-neutral-400 transition-colors hover:bg-red-950/60 hover:text-red-300"
 				>
-					<X className="w-4 h-4" />
+					<X className="h-4 w-4" />
 				</button>
 			</div>
-		</motion.div>
+		</div>
 	);
 }
+
+const PAGE_SIZE_OPTIONS: ReadonlyArray<{
+	value: ImagePageSize;
+	label: string;
+}> = [
+	{ value: "a4", label: "Fit to A4" },
+	{ value: "original", label: "Original size" },
+];
 
 export default function Everything2PdfPage() {
 	const [items, setItems] = useState<UploadItem[]>([]);
 	const [imagePageSize, setImagePageSize] = useState<ImagePageSize>("a4");
 	const [processing, setProcessing] = useState(false);
-	const [dragActive, setDragActive] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const itemsRef = useRef<UploadItem[]>([]);
+
+	const sensors = useSensors(
+		useSensor(PointerSensor),
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+		})
+	);
 
 	useEffect(() => {
 		itemsRef.current = items;
@@ -223,29 +252,16 @@ export default function Everything2PdfPage() {
 		[items.length]
 	);
 
+	const { dragActive, dropHandlers } = useFileDrop({
+		onFiles: handleFiles,
+		disabled: processing,
+	});
+
 	const handleFileSelect = useCallback(
 		(e: ChangeEvent<HTMLInputElement>) => {
 			if (e.target.files) {
 				handleFiles(Array.from(e.target.files));
 				e.target.value = "";
-			}
-		},
-		[handleFiles]
-	);
-
-	const handleDrag = useCallback((e: DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(e.type === "dragenter" || e.type === "dragover");
-	}, []);
-
-	const handleDrop = useCallback(
-		(e: DragEvent<HTMLDivElement>) => {
-			e.preventDefault();
-			e.stopPropagation();
-			setDragActive(false);
-			if (e.dataTransfer.files) {
-				handleFiles(Array.from(e.dataTransfer.files));
 			}
 		},
 		[handleFiles]
@@ -277,10 +293,8 @@ export default function Everything2PdfPage() {
 		setItems((prev) => {
 			const index = prev.findIndex((item) => item.id === id);
 			if (index === -1) return prev;
-
 			const newIndex = direction === "up" ? index - 1 : index + 1;
 			if (newIndex < 0 || newIndex >= prev.length) return prev;
-
 			return arrayMove(prev, index, newIndex);
 		});
 	}, []);
@@ -311,60 +325,33 @@ export default function Everything2PdfPage() {
 
 	const handleDragEnd = (event: DragEndEvent) => {
 		const { active, over } = event;
-		if (!over) return;
-
-		if (active.id !== over.id) {
-			setItems((prev) => {
-				const oldIndex = prev.findIndex((f) => f.id === active.id);
-				const newIndex = prev.findIndex((f) => f.id === over.id);
-				return arrayMove(prev, oldIndex, newIndex);
-			});
-		}
+		if (!over || active.id === over.id) return;
+		setItems((prev) => {
+			const oldIndex = prev.findIndex((f) => f.id === active.id);
+			const newIndex = prev.findIndex((f) => f.id === over.id);
+			return arrayMove(prev, oldIndex, newIndex);
+		});
 	};
 
 	const hasImages = items.some((item) => item.kind === "image");
+	const totalBytes = items.reduce((sum, item) => sum + item.size, 0);
 
 	return (
-		<div className="min-h-[calc(100vh-64px)] bg-black">
-			<div className="relative max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-				{/* Header */}
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					animate={{ opacity: 1, y: 0 }}
-					className="mb-8"
-				>
-					<h1 className="text-4xl font-bold text-white mb-2">
-						Everything2PDF
-					</h1>
-					<p className="text-gray-400">
-						Merge images and PDFs into a single PDF document -
-						completely private and secure
-					</p>
-				</motion.div>
+		<div className="min-h-[calc(100vh-4rem)] bg-black">
+			<div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+				<ToolHeader
+					title="Everything2PDF"
+					description="Combine mixed images and PDF files into a single PDF document with per-image page sizing."
+				/>
 
-				{/* Privacy Badge */}
-				<motion.div
-					initial={{ opacity: 0, scale: 0.9 }}
-					animate={{ opacity: 1, scale: 1 }}
-					className="mb-6 inline-flex items-center bg-brand/10 rounded-xl px-4 py-2 border border-brand/20"
-				>
-					<Shield className="w-4 h-4 text-brand mr-2" />
-					<span className="text-sm text-gray-200">
-						Processing locally • No uploads • No AI training
-					</span>
-				</motion.div>
-
-				{/* Upload Section */}
+				{/* Dropzone */}
 				<div
-					className={`border-2 border-dashed rounded-xl p-8 text-center transition-all ${
+					{...dropHandlers}
+					className={`rounded-lg border border-dashed p-8 text-center transition-colors ${
 						dragActive
 							? "border-brand bg-brand/10"
-							: "border-white/20 hover:border-brand/50"
+							: "border-neutral-700 bg-[#0a0a0c] hover:border-neutral-500"
 					}`}
-					onDragEnter={handleDrag}
-					onDragLeave={handleDrag}
-					onDragOver={handleDrag}
-					onDrop={handleDrop}
 				>
 					<input
 						ref={fileInputRef}
@@ -374,88 +361,71 @@ export default function Everything2PdfPage() {
 						onChange={handleFileSelect}
 						className="hidden"
 					/>
-					<FilePlus2 className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-					<p className="text-white mb-2">
-						Drag & drop images or PDF files here
+					<FilePlus2 className="mx-auto mb-3 h-7 w-7 text-neutral-500" />
+					<p className="text-sm font-medium text-white">
+						Drop images or PDF files here
 					</p>
-					<p className="text-gray-400 text-sm mb-4">
-						Supports PDF, PNG, JPG, WebP, GIF, BMP, SVG
+					<p className="mt-1 text-xs text-neutral-500">
+						PDF, PNG, JPG, WebP, GIF, BMP, SVG · Up to{" "}
+						{MAX_FILES_PER_TOOL} files
 					</p>
 					<button
 						type="button"
 						onClick={() => fileInputRef.current?.click()}
-						className="px-6 py-2 bg-brand text-white font-medium rounded-lg hover:bg-brand/90 transition-colors"
+						className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
 					>
-						Browse Files
+						Select files
 					</button>
 				</div>
 
-				{/* Error Banner */}
 				{errorMessage && (
-					<div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
-						{errorMessage}
-					</div>
+					<ErrorBanner
+						message={errorMessage}
+						onDismiss={() => setErrorMessage(null)}
+						className="mt-4"
+					/>
 				)}
 
 				{/* Image Page Size Option */}
-				<div className="mt-6 bg-white/5 border border-white/10 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+				<div className="mt-6 flex flex-col gap-3 rounded-lg border border-neutral-800 bg-[#0a0a0c] p-4 sm:flex-row sm:items-center sm:justify-between">
 					<div>
 						<p className="text-sm font-medium text-white">
-							Image Page Size
+							Image page size
 						</p>
-						<p className="text-xs text-gray-400">
+						<p className="text-xs text-neutral-500">
 							{hasImages
-								? "Choose how images are sized in the output PDF"
-								: "Applies when converting uploaded images"}
+								? "Choose how images are scaled onto output pages"
+								: "Applies to uploaded image files"}
 						</p>
 					</div>
-					<div className="inline-flex rounded-lg bg-black/50 p-1 border border-white/10">
-						<button
-							type="button"
-							onClick={() => setImagePageSize("a4")}
-							className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-								imagePageSize === "a4"
-									? "bg-brand text-white"
-									: "text-gray-400 hover:text-white"
-							}`}
-						>
-							Fit to A4
-						</button>
-						<button
-							type="button"
-							onClick={() => setImagePageSize("original")}
-							className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-								imagePageSize === "original"
-									? "bg-brand text-white"
-									: "text-gray-400 hover:text-white"
-							}`}
-						>
-							Original Size
-						</button>
-					</div>
+					<SegmentedControl
+						label="Image page size"
+						value={imagePageSize}
+						options={PAGE_SIZE_OPTIONS}
+						onChange={setImagePageSize}
+					/>
 				</div>
 
-				{/* File List */}
 				{items.length > 0 && (
-					<div className="mt-6 space-y-2">
-						<div className="flex items-center justify-between mb-2">
-							<p className="text-sm text-gray-400">
+					<div className="mt-8">
+						<div className="mb-3 flex items-center justify-between gap-2">
+							<p className="font-mono text-xs text-neutral-400">
 								{items.length} file
-								{items.length !== 1 ? "s" : ""} selected{" "}
-								<span className="text-white font-bold">
-									(Drag or use arrows to change sequence)
-								</span>
+								{items.length !== 1 ? "s" : ""} ·{" "}
+								{formatFileSize(totalBytes)}
 							</p>
 							<button
 								type="button"
 								onClick={handleClearAll}
-								className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-400 transition-colors"
+								className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-neutral-900 hover:text-red-300"
 							>
-								<Trash2 className="w-3.5 h-3.5" />
-								Clear all
+								<Trash2 className="h-3.5 w-3.5" />
+								<span>Clear all</span>
 							</button>
 						</div>
+
 						<DndContext
+							sensors={sensors}
 							collisionDetection={closestCenter}
 							onDragEnd={handleDragEnd}
 						>
@@ -468,6 +438,7 @@ export default function Everything2PdfPage() {
 										<SortableItem
 											key={item.id}
 											item={item}
+											index={index}
 											onRemove={handleRemove}
 											onMove={handleMove}
 											isFirst={index === 0}
@@ -477,47 +448,35 @@ export default function Everything2PdfPage() {
 								</div>
 							</SortableContext>
 						</DndContext>
+
+						<div className="mt-6 flex items-center justify-end border-t border-neutral-800 pt-5">
+							<button
+								type="button"
+								onClick={handleCombine}
+								disabled={processing}
+								className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+							>
+								{processing ? (
+									<>
+										<Loader2 className="h-4 w-4 animate-spin" />
+										<span>Building PDF...</span>
+									</>
+								) : (
+									<>
+										<Download className="h-4 w-4" />
+										<span>
+											Create PDF ({items.length}{" "}
+											{items.length === 1
+												? "file"
+												: "files"}
+											)
+										</span>
+									</>
+								)}
+							</button>
+						</div>
 					</div>
 				)}
-
-				{/* Action Button */}
-				{items.length > 0 && (
-					<div className="mt-6">
-						<button
-							type="button"
-							onClick={handleCombine}
-							disabled={processing}
-							className="w-full py-3 bg-brand text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed hover:bg-brand/90 transition-colors flex items-center justify-center"
-						>
-							{processing ? (
-								<>
-									<Download className="w-5 h-5 mr-2 animate-spin" />
-									Processing...
-								</>
-							) : (
-								<>
-									<Download className="w-5 h-5 mr-2" />
-									Convert &amp; Combine {items.length}{" "}
-									{items.length === 1 ? "File" : "Files"}
-								</>
-							)}
-						</button>
-					</div>
-				)}
-
-				{/* Privacy Reminder */}
-				<motion.div
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ delay: 0.5 }}
-					className="mt-12 text-center"
-				>
-					<div className="inline-flex items-center text-sm text-gray-400">
-						<Shield className="w-4 h-4 mr-2" />
-						All processing happens locally • Your documents never
-						leave your device
-					</div>
-				</motion.div>
 			</div>
 		</div>
 	);

@@ -1,4 +1,4 @@
-import { PDFDocument, PageSizes } from "@cantoo/pdf-lib";
+import { loadPdfLib } from "@/utils/shared/pdfLib";
 import {
 	assertFileCount,
 	assertFileSize,
@@ -10,6 +10,7 @@ import { isImageFile, isPdfFile } from "@/utils/shared/fileTypes";
 
 export type ImagePageSize = "a4" | "original";
 
+export { downloadBlob } from "@/utils/shared/download";
 export {
 	isImageFile,
 	isPdfFile,
@@ -93,6 +94,7 @@ export async function combineEverythingToPdf(
 	imagePageSize: ImagePageSize = "a4"
 ): Promise<Blob> {
 	assertFileCount(files.length);
+	const { PDFDocument, PageSizes } = await loadPdfLib();
 	const mergedPdf = await PDFDocument.create();
 	let totalPages = 0;
 
@@ -158,15 +160,4 @@ export async function combineEverythingToPdf(
 	return new Blob([mergedBytes as unknown as BlobPart], {
 		type: "application/pdf",
 	});
-}
-
-export function downloadBlob(blob: Blob, filename: string) {
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = filename;
-	document.body.appendChild(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

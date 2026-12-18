@@ -162,18 +162,26 @@ export default function RedactionStage({
 
 	const [width, setWidth] = useState(0);
 	const [aspect, setAspect] = useState(210 / 297);
-	const [status, setStatus] = useState<"loading" | "ready" | "error">(
-		"loading"
-	);
+	const [renderResult, setRenderResult] = useState<{
+		doc: PDFDocumentProxy;
+		page: number;
+		width: number;
+		status: "ready" | "error";
+	} | null>(null);
+	const status: "loading" | "ready" | "error" =
+		renderResult &&
+		renderResult.doc === pdfDoc &&
+		renderResult.page === pageNumber &&
+		renderResult.width === width
+			? renderResult.status
+			: "loading";
 	const [hasCanvas, setHasCanvas] = useState(false);
 	const [interaction, setInteraction] = useState<Interaction | null>(null);
 	const [panning, setPanning] = useState(false);
 
-	// Switching tools cancels any in-progress drag and releases pan state.
+	// Switching tools clears the active pan ref.
 	useEffect(() => {
-		setInteraction(null);
 		panRef.current = null;
-		setPanning(false);
 	}, [panMode]);
 
 	// Track the rendered width of the page so the canvas always matches layout.
@@ -199,7 +207,6 @@ export default function RedactionStage({
 
 		let cancelled = false;
 		let renderTask: RenderTask | null = null;
-		setStatus("loading");
 
 		const timer = window.setTimeout(() => {
 			void (async () => {
@@ -235,14 +242,24 @@ export default function RedactionStage({
 					if (!canvasHost) return;
 					canvasHost.replaceChildren(canvas);
 					setHasCanvas(true);
-					setStatus("ready");
+					setRenderResult({
+						doc: pdfDoc,
+						page: pageNumber,
+						width,
+						status: "ready",
+					});
 				} catch (err) {
 					const name = (err as { name?: string } | null)?.name;
 					if (cancelled || name === "RenderingCancelledException") {
 						return;
 					}
 					console.error("Failed to render PDF page:", err);
-					setStatus("error");
+					setRenderResult({
+						doc: pdfDoc,
+						page: pageNumber,
+						width,
+						status: "error",
+					});
 				}
 			})();
 		}, 50);
@@ -381,9 +398,10 @@ export default function RedactionStage({
 				const scroller = scrollRef?.current;
 				if (!scroller) return;
 				const pan = panRef.current;
-				scroller.scrollLeft =
-					pan.scrollLeft - (e.clientX - pan.startX);
-				scroller.scrollTop = pan.scrollTop - (e.clientY - pan.startY);
+				scroller.scrollTo({
+					left: pan.scrollLeft - (e.clientX - pan.startX),
+					top: pan.scrollTop - (e.clientY - pan.startY),
+				});
 				return;
 			}
 

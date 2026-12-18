@@ -44,7 +44,7 @@ export function Listbox<T>({
 	disabled = false,
 }: ListboxProps<T>) {
 	const [open, setOpen] = useState(false);
-	const [activeIndex, setActiveIndex] = useState<number>(() =>
+	const [rawActiveIndex, setActiveIndex] = useState<number>(() =>
 		Math.max(
 			0,
 			options.findIndex((o) => !o.disabled && Object.is(o.value, value))
@@ -62,14 +62,18 @@ export function Listbox<T>({
 		[options, value]
 	);
 
-	useEffect(() => {
-		if (!open || options.length === 0) return;
-		let idx = activeIndex;
-		if (idx < 0 || idx >= options.length || options[idx]?.disabled) {
-			idx = options.findIndex((o) => !o.disabled);
+	const activeIndex = useMemo(() => {
+		if (options.length === 0) return 0;
+		if (
+			rawActiveIndex >= 0 &&
+			rawActiveIndex < options.length &&
+			!options[rawActiveIndex]?.disabled
+		) {
+			return rawActiveIndex;
 		}
-		setActiveIndex(idx === -1 ? 0 : idx);
-	}, [open, options, activeIndex]);
+		const firstEnabled = options.findIndex((o) => !o.disabled);
+		return firstEnabled === -1 ? 0 : firstEnabled;
+	}, [options, rawActiveIndex]);
 
 	const openList = useCallback(() => {
 		if (!disabled) setOpen(true);

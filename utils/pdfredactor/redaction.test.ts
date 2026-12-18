@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { InputLimitError, MAX_PDF_PAGES_PER_FILE } from "@/utils/shared/limits";
 
-vi.mock("./pdfjs", () => ({
+vi.mock("@/utils/shared/pdfjs", () => ({
 	loadPdfJs: vi.fn(),
 }));
 
-import { loadPdfJs } from "./pdfjs";
+import { loadPdfJs } from "@/utils/shared/pdfjs";
 import {
 	applyRedactionRects,
 	countRedactions,

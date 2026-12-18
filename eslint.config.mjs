@@ -25,8 +25,8 @@ const eslintConfig = defineConfig([
       // Pre-existing patterns (reset state on prop change, DOM scroll
       // mutation via refs) are intentional; keep them visible as warnings
       // instead of blocking lint.
-      "react-hooks/set-state-in-effect": "warn",
-      "react-hooks/immutability": "warn",
+      "react-hooks/set-state-in-effect": "error",
+      "react-hooks/immutability": "error",
     },
   },
 ]);

@@ -1,238 +1,182 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { motion } from "framer-motion";
 import {
-	Shield,
-	Lock,
-	Zap,
-	FileText,
-	FilePlus2,
-	ChevronRight,
+	ArrowUpRight,
 	Camera,
-	Scissors,
-	Highlighter,
-	FileSearch,
 	FileLock2,
+	FilePlus2,
+	FileSearch,
+	FileText,
+	Highlighter,
+	Scissors,
+	Search,
 	Stamp,
+	X,
+	type LucideIcon,
 } from "lucide-react";
+import {
+	getToolsByCategory,
+	TOOL_CATEGORIES,
+	TOOLS,
+	type ToolDefinition,
+} from "@/config/tools";
 
-const tools = [
-	{
-		id: "instasquare",
-		title: "InstaSquare",
-		description: "Perfect square photos for Instagram",
-		icon: Camera,
-		link: "/instasquare",
-	},
-	{
-		id: "combinepdf",
-		title: "CombinePDF",
-		description: "Merge multiple PDFs into one document instantly",
-		icon: FileText,
-		link: "/combinepdf",
-	},
-	{
-		id: "everything2pdf",
-		title: "Everything2PDF",
-		description: "Combine images and PDFs into a single PDF document",
-		icon: FilePlus2,
-		link: "/everything2pdf",
-	},
-	{
-		id: "pdfslicer",
-		title: "PDF Slicer",
-		description:
-			"Keep only the pages you want — extract complete pages into a new PDF",
-		icon: Scissors,
-		link: "/pdfslicer",
-	},
-	{
-		id: "pdfredactor",
-		title: "PDF Redactor",
-		description:
-			"Permanently black out confidential details before sharing a PDF",
-		icon: Highlighter,
-		link: "/pdfredactor",
-	},
-	{
-		id: "metadatacleaner",
-		title: "Metadata Cleaner",
-		description:
-			"See and strip hidden EXIF, GPS, XMP and document info from photos and PDFs",
-		icon: FileSearch,
-		link: "/metadatacleaner",
-	},
-	{
-		id: "protectpdf",
-		title: "PDF Protector",
-		description:
-			"Add an open password to a PDF with AES-256 encryption, right in your browser",
-		icon: FileLock2,
-		link: "/protectpdf",
-	},
-	{
-		id: "watermark",
-		title: "Watermark",
-		description:
-			"Stamp text or a logo across PDFs and images — tiled or centred, with opacity and rotation",
-		icon: Stamp,
-		link: "/watermark",
-	},
-];
+const TOOL_ICONS: Record<string, LucideIcon> = {
+	instasquare: Camera,
+	combinepdf: FileText,
+	everything2pdf: FilePlus2,
+	pdfslicer: Scissors,
+	pdfredactor: Highlighter,
+	metadatacleaner: FileSearch,
+	protectpdf: FileLock2,
+	watermark: Stamp,
+};
 
-const trustItems = [
-	{
-		title: "100% Offline",
-		description:
-			"Everything runs in your browser. Your data never touches our servers.",
-		icon: Lock,
-	},
-	{
-		title: "Lightning Fast",
-		description:
-			"No upload wait times. Process files instantly on your device.",
-		icon: Zap,
-	},
-	{
-		title: "No AI Training",
-		description:
-			"Your data is never used to train AI models. Complete privacy guaranteed.",
-		icon: Shield,
-	},
-];
+function ToolCard({ tool }: { tool: ToolDefinition }) {
+	const Icon = TOOL_ICONS[tool.id] ?? FileText;
+	return (
+		<Link
+			href={tool.href}
+			className="group flex flex-col justify-between rounded-lg border border-neutral-800 bg-[#0a0a0c] p-4 transition-colors hover:border-neutral-600 hover:bg-[#111114]"
+		>
+			<div>
+				<div className="flex items-start justify-between gap-3">
+					<div className="flex items-center gap-2.5">
+						<Icon className="h-4 w-4 shrink-0 text-neutral-400 transition-colors group-hover:text-brand" />
+						<h3 className="text-sm font-medium text-white">
+							{tool.name}
+						</h3>
+					</div>
+					<ArrowUpRight className="h-4 w-4 shrink-0 text-neutral-600 transition-colors group-hover:text-neutral-300" />
+				</div>
+				<p className="mt-2.5 text-xs leading-relaxed text-neutral-400">
+					{tool.description}
+				</p>
+			</div>
+			<div className="mt-4 font-mono text-[11px] text-neutral-500">
+				{tool.href}
+			</div>
+		</Link>
+	);
+}
 
 export default function HomePage() {
+	const [query, setQuery] = useState("");
+	const normalized = query.trim().toLowerCase();
+
+	const filteredTools = useMemo(() => {
+		if (!normalized) return null;
+		return TOOLS.filter(
+			(tool) =>
+				tool.name.toLowerCase().includes(normalized) ||
+				tool.description.toLowerCase().includes(normalized) ||
+				tool.category.toLowerCase().includes(normalized)
+		);
+	}, [normalized]);
+
 	return (
-		<div className="bg-black">
-			<div className="relative min-h-[calc(100vh-64px)] bg-black overflow-hidden">
-				<div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-20">
-					<motion.div
-						initial={{ opacity: 0, y: 20 }}
-						animate={{ opacity: 1, y: 0 }}
-						className="text-center mb-16"
-					>
-						<motion.div
-							initial={{ scale: 0 }}
-							animate={{ scale: 1 }}
-							transition={{
-								type: "spring",
-								stiffness: 260,
-								damping: 20,
-							}}
-							className="inline-block mb-6"
-						>
-							<Image
-								src="/logo.png"
-								alt="Safetools logo"
-								width={80}
-								height={80}
-								className="h-20 w-20 rounded-2xl"
-							/>
-						</motion.div>
+		<div className="min-h-[calc(100vh-4rem)] bg-black">
+			<div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+				{/* Compact, direct intro */}
+				<header className="border-b border-neutral-800 pb-8">
+					<h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+						Safetools
+					</h1>
+					<p className="mt-2 max-w-xl text-sm leading-relaxed text-neutral-400 sm:text-base">
+						Browser utilities for PDFs and images. Every operation
+						runs locally on your device — no server uploads, no
+						accounts, no tracking.
+					</p>
 
-						<h1 className="text-4xl lg:text-7xl font-bold text-white mb-6">
-							<span className="text-brand">Privacy-First</span>
-							<br />
-							<span className="text-3xl lg:text-5xl">
-								Online Tools Suite
-							</span>
-						</h1>
-
-						<p className="text-xl text-gray-300 mb-8 max-w-3xl mx-auto">
-							Powerful browser-based tools that work entirely
-							offline. No uploads, no cloud storage, no tracking,
-							no AI training on your data. Your files never leave
-							your device.
-						</p>
-
-						<div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 mb-20">
-							{trustItems.map((item, index) => {
-								const Icon = item.icon;
-								return (
-									<motion.div
-										key={item.title}
-										initial={{ opacity: 0, y: 20 }}
-										animate={{ opacity: 1, y: 0 }}
-										transition={{
-											delay: 0.1 * (index + 1),
-										}}
-										className="bg-white/5 rounded-2xl p-6 border border-white/10"
-									>
-										<div className="flex items-center justify-center mb-3">
-											<div className="w-10 h-10 bg-brand/15 rounded-lg flex items-center justify-center mr-3">
-												<Icon className="w-5 h-5 text-brand" />
-											</div>
-											<h2 className="text-lg font-semibold text-white">
-												{item.title}
-											</h2>
-										</div>
-										<p className="text-gray-400 text-sm">
-											{item.description}
-										</p>
-									</motion.div>
-								);
-							})}
+					<div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+						<div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-neutral-500">
+							<span>{TOOLS.length} tools</span>
+							<span aria-hidden="true">·</span>
+							<span>100% client-side</span>
+							<span aria-hidden="true">·</span>
+							<span>Strict CSP</span>
 						</div>
-					</motion.div>
 
-					<div
-						id="tools"
-						className="scroll-mt-20"
-					>
-						<motion.h2
-							initial={{ opacity: 0 }}
-							animate={{ opacity: 1 }}
-							transition={{ delay: 0.4 }}
-							className="text-3xl font-bold text-white text-center mb-12"
-						>
-							Available Tools
-						</motion.h2>
-
-						<div className="flex flex-wrap justify-center gap-6">
-							{tools.map((tool, index) => {
-								const Icon = tool.icon;
-								return (
-									<Link
-										key={tool.id}
-										href={tool.link}
-										className="group w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333%-1rem)]"
-									>
-										<motion.div
-											initial={{ opacity: 0, y: 20 }}
-											animate={{ opacity: 1, y: 0 }}
-											transition={{
-												delay: 0.1 * index,
-											}}
-											whileHover={{ y: -5 }}
-											className="relative bg-white/5 rounded-2xl p-6 border border-white/10 hover:border-brand/60 transition-colors h-full"
-										>
-											<div className="flex items-start justify-between mb-4">
-												<div className="w-12 h-12 bg-brand rounded-xl flex items-center justify-center">
-													<Icon className="w-6 h-6 text-white" />
-												</div>
-											</div>
-
-											<h3 className="text-xl font-semibold text-white mb-3">
-												{tool.title}
-											</h3>
-
-											<p className="text-gray-400 text-sm mb-4">
-												{tool.description}
-											</p>
-
-											<div className="flex items-center text-sm font-medium text-white">
-												Open Tool
-												<ChevronRight className="ml-1 w-4 h-4 text-brand transition-transform group-hover:translate-x-1" />
-											</div>
-										</motion.div>
-									</Link>
-								);
-							})}
+						<div className="relative w-full sm:w-64">
+							<Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
+							<input
+								type="search"
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+								placeholder="Filter tools..."
+								aria-label="Filter tools"
+								className="w-full rounded-md border border-neutral-800 bg-[#0c0c0e] py-1.5 pl-8 pr-8 text-sm text-white placeholder:text-neutral-500 focus:border-brand focus:outline-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+							/>
+							{query && (
+								<button
+									type="button"
+									onClick={() => setQuery("")}
+									aria-label="Clear filter"
+									className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-500 hover:text-neutral-200"
+								>
+									<X className="h-3.5 w-3.5" />
+								</button>
+							)}
 						</div>
 					</div>
+				</header>
+
+				{/* Tool directory */}
+				<div id="tools" className="scroll-mt-20 pt-10">
+					{filteredTools ? (
+						<section aria-label="Search results">
+							<div className="mb-4 flex items-center justify-between">
+								<h2 className="text-xs font-medium uppercase tracking-wider text-neutral-500">
+									Matches ({filteredTools.length})
+								</h2>
+							</div>
+							{filteredTools.length > 0 ? (
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+									{filteredTools.map((tool) => (
+										<ToolCard key={tool.id} tool={tool} />
+									))}
+								</div>
+							) : (
+								<p className="rounded-lg border border-neutral-800 bg-[#0a0a0c] px-4 py-8 text-center text-sm text-neutral-400">
+									No tools match &ldquo;{query.trim()}&rdquo;.
+								</p>
+							)}
+						</section>
+					) : (
+						<div className="space-y-12">
+							{TOOL_CATEGORIES.map((category) => {
+								const items = getToolsByCategory(category.id);
+								return (
+									<section
+										key={category.id}
+										aria-labelledby={`cat-${category.id}`}
+									>
+										<div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+											<h2
+												id={`cat-${category.id}`}
+												className="text-sm font-semibold text-white"
+											>
+												{category.label}
+											</h2>
+											<p className="text-xs text-neutral-500">
+												{category.description}
+											</p>
+										</div>
+										<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+											{items.map((tool) => (
+												<ToolCard
+													key={tool.id}
+													tool={tool}
+												/>
+											))}
+										</div>
+									</section>
+								);
+							})}
+						</div>
+					)}
 				</div>
 			</div>
 		</div>

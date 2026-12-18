@@ -1,7 +1,10 @@
-import { PDFDocument } from "@cantoo/pdf-lib";
-import { loadPdfJs } from "./pdfjs";
+import type { PDFDocument } from "@cantoo/pdf-lib";
+import { loadPdfLib } from "@/utils/shared/pdfLib";
+import { loadPdfJs } from "@/utils/shared/pdfjs";
 import { assertPdfPageCount } from "@/utils/shared/limits";
 export { isPdfFile } from "@/utils/shared/fileTypes";
+export { downloadBlob } from "@/utils/shared/download";
+export { formatFileSize } from "@/utils/shared/format";
 
 export interface RedactionRect {
 	id: string;
@@ -32,26 +35,9 @@ export interface RedactPdfResult {
 
 const JPEG_QUALITY = 0.92;
 
-export function formatFileSize(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 export function getRedactedFileName(originalName: string): string {
 	const base = originalName.replace(/\.pdf$/i, "").trim() || "document";
 	return `${base}-redacted.pdf`;
-}
-
-export function downloadBlob(blob: Blob, filename: string) {
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = filename;
-	document.body.appendChild(a);
-	a.click();
-	a.remove();
-	setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
 export function countRedactions(redactions: RedactionsByPage): number {
@@ -155,6 +141,7 @@ export async function redactPdf(
 	try {
 		const totalPages = pdfDoc.numPages;
 		assertPdfPageCount(totalPages);
+		const { PDFDocument } = await loadPdfLib();
 		const outputPdf = await PDFDocument.create();
 		const scale = dpi / 72;
 		let boxCount = 0;

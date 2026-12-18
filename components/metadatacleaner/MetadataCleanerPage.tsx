@@ -7,37 +7,28 @@ import React, {
 	useRef,
 	useState,
 	type ChangeEvent,
-	type DragEvent,
 } from "react";
-import { motion } from "framer-motion";
 import {
-	AlertCircle,
-	CheckCircle2,
 	Download,
 	Eraser,
 	FileArchive,
 	FileSearch,
-	FileText,
-	Image as ImageIcon,
 	Loader2,
 	Plus,
-	Shield,
 	Trash2,
-	X,
 } from "lucide-react";
 
+import DropOverlay from "@/components/shared/DropOverlay";
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import ToolHeader from "@/components/shared/ToolHeader";
+import { useFileDrop } from "@/hooks/useFileDrop";
 import {
 	buildZip,
 	cleanFile,
-	formatFileSize,
 	MetadataError,
 	scanFile,
 	uniqueNames,
 	type CleanResult,
-	type FileFormat,
-	type FindingKind,
-	type MetadataFinding,
-	type ScanResult,
 } from "@/utils/metadatacleaner";
 import { downloadBlob } from "@/utils/shared/download";
 import {
@@ -46,36 +37,7 @@ import {
 	MAX_FILE_SIZE_BYTES,
 	MAX_FILES_PER_TOOL,
 } from "@/utils/shared/limits";
-
-type ItemStatus = "scanning" | "ready" | "cleaning" | "done" | "error";
-
-interface CleanerItem {
-	id: string;
-	file: File;
-	status: ItemStatus;
-	scan?: ScanResult;
-	result?: CleanResult;
-	error?: string;
-}
-
-const FORMAT_LABELS: Record<FileFormat, string> = {
-	jpeg: "JPG",
-	png: "PNG",
-	webp: "WEBP",
-	pdf: "PDF",
-};
-
-const KIND_LABELS: Record<FindingKind, string> = {
-	location: "Location",
-	identity: "Identity",
-	device: "Device",
-	software: "Software",
-	date: "Date",
-	ai: "AI",
-	other: "Info",
-};
-
-const HIGHLIGHT_KINDS = new Set<FindingKind>(["location", "identity", "ai"]);
+import MetadataItemCard, { type CleanerItem } from "./MetadataItemCard";
 
 function describeError(err: unknown, fallback: string): string {
 	if (err instanceof MetadataError || err instanceof InputLimitError) {
@@ -84,199 +46,8 @@ function describeError(err: unknown, fallback: string): string {
 	return fallback;
 }
 
-function FindingsList({ findings }: { findings: MetadataFinding[] }) {
-	return (
-		<ul className="mt-3 space-y-1.5">
-			{findings.map((finding, index) => (
-				<li
-					key={`${finding.label}-${index}`}
-					className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs"
-				>
-					<span
-						className={`inline-flex shrink-0 items-center rounded px-1.5 py-0.5 font-medium ${
-							HIGHLIGHT_KINDS.has(finding.kind)
-								? "bg-brand/15 text-brand"
-								: "bg-white/5 text-gray-400"
-						}`}
-					>
-						{KIND_LABELS[finding.kind]}
-					</span>
-					<span className="shrink-0 text-gray-400">
-						{finding.label}
-					</span>
-					<span className="min-w-0 break-words text-gray-100">
-						{finding.value}
-					</span>
-				</li>
-			))}
-		</ul>
-	);
-}
-
-function ItemCard({
-	item,
-	removeAttachments,
-	onRemove,
-}: {
-	item: CleanerItem;
-	removeAttachments: boolean;
-	onRemove: (id: string) => void;
-}) {
-	const isPdf = item.scan?.format === "pdf" || /\.pdf$/i.test(item.file.name);
-	const FormatIcon = isPdf ? FileText : ImageIcon;
-	const formatLabel = item.scan ? FORMAT_LABELS[item.scan.format] : isPdf ? "PDF" : "IMG";
-	const busy = item.status === "cleaning";
-	const attachmentCount = item.scan?.attachments?.length ?? 0;
-
-	return (
-		<motion.li
-			layout
-			initial={{ opacity: 0, y: 8 }}
-			animate={{ opacity: 1, y: 0 }}
-			className="rounded-xl border border-white/10 bg-white/5 p-4"
-		>
-			<div className="flex items-start gap-3">
-				<div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-brand/15">
-					<FormatIcon className="h-5 w-5 text-brand" />
-				</div>
-				<div className="min-w-0 flex-1">
-					<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-						<p className="min-w-0 max-w-full truncate text-sm font-medium text-white">
-							{item.file.name}
-						</p>
-						<span className="rounded bg-white/5 px-1.5 py-0.5 text-[11px] font-medium text-gray-400">
-							{formatLabel}
-						</span>
-						<span className="text-xs text-gray-500">
-							{formatFileSize(item.file.size)}
-						</span>
-					</div>
-
-					{item.status === "scanning" && (
-						<p className="mt-2 flex items-center gap-2 text-xs text-gray-400">
-							<Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-							Reading metadata…
-						</p>
-					)}
-
-					{item.status === "cleaning" && (
-						<p className="mt-2 flex items-center gap-2 text-xs text-gray-400">
-							<Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-							Removing metadata…
-						</p>
-					)}
-
-					{item.status === "error" && (
-						<p className="mt-2 flex items-start gap-2 text-xs text-red-300">
-							<AlertCircle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-							<span>{item.error ?? "Something went wrong with this file."}</span>
-						</p>
-					)}
-
-					{item.status === "ready" && item.scan && (
-						<>
-							{item.scan.findings.length > 0 ? (
-								<FindingsList findings={item.scan.findings} />
-							) : (
-								<p className="mt-2 text-xs text-gray-400">
-									No embedded metadata found. Cleaning is still safe — the file is re-checked and any hidden blocks are stripped.
-								</p>
-							)}
-
-							<div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-								{item.scan.present.length > 0 && (
-									<span>
-										Will remove:{" "}
-										<span className="text-gray-300">
-											{item.scan.present.join(" · ")}
-										</span>
-									</span>
-								)}
-								{item.scan.kept.length > 0 && (
-									<span>
-										Kept:{" "}
-										<span className="text-gray-300">
-											{item.scan.kept.join(" · ")}
-										</span>
-									</span>
-								)}
-								{attachmentCount > 0 && (
-									<span>
-										Embedded files:{" "}
-										<span className="text-gray-300">
-											{attachmentCount}{" "}
-											{removeAttachments
-												? "will be removed"
-												: "kept unless you tick the option below"}
-										</span>
-									</span>
-								)}
-							</div>
-
-							{item.scan.notes?.map((note) => (
-								<p
-									key={note}
-									className="mt-2 text-xs text-gray-400"
-								>
-									{note}
-								</p>
-							))}
-						</>
-					)}
-
-					{item.status === "done" && item.result && (
-						<div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-							<div className="min-w-0 text-xs text-gray-400">
-								<span className="inline-flex items-center gap-1 font-medium text-white">
-									<CheckCircle2 className="h-3.5 w-3.5 text-brand" />
-									Cleaned
-								</span>{" "}
-								· {formatFileSize(item.result.bytesBefore)} →{" "}
-								{formatFileSize(item.result.bytesAfter)}
-								{item.result.removed.length > 0 ? (
-									<span>
-										{" "}
-										· removed{" "}
-										{item.result.removed.join(", ")}
-									</span>
-								) : (
-									<span> · nothing to remove</span>
-								)}
-							</div>
-							<button
-								type="button"
-								onClick={() =>
-									downloadBlob(
-										item.result!.blob,
-										item.result!.name,
-									)
-								}
-								className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand/90"
-							>
-								<Download className="h-4 w-4" />
-								Download
-							</button>
-						</div>
-					)}
-				</div>
-
-				<button
-					type="button"
-					onClick={() => onRemove(item.id)}
-					disabled={busy}
-					aria-label={`Remove ${item.file.name}`}
-					className="rounded-lg border border-white/15 p-1.5 text-gray-400 transition-colors hover:border-red-500/50 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-40"
-				>
-					<X className="h-4 w-4" />
-				</button>
-			</div>
-		</motion.li>
-	);
-}
-
 export default function MetadataCleanerPage() {
 	const [items, setItems] = useState<CleanerItem[]>([]);
-	const [dragActive, setDragActive] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [removeAttachments, setRemoveAttachments] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -367,37 +138,10 @@ export default function MetadataCleanerPage() {
 		[addFiles],
 	);
 
-	const handleDragEnter = useCallback((e: DragEvent<HTMLDivElement>) => {
-		if (!e.dataTransfer?.types?.includes("Files")) return;
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(true);
-	}, []);
-
-	const handleDragOver = useCallback((e: DragEvent<HTMLDivElement>) => {
-		if (!e.dataTransfer?.types?.includes("Files")) return;
-		e.preventDefault();
-		e.stopPropagation();
-		setDragActive(true);
-	}, []);
-
-	const handleDragLeave = useCallback((e: DragEvent<HTMLDivElement>) => {
-		e.preventDefault();
-		e.stopPropagation();
-		if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-		setDragActive(false);
-	}, []);
-
-	const handleDrop = useCallback(
-		(e: DragEvent<HTMLDivElement>) => {
-			e.preventDefault();
-			e.stopPropagation();
-			setDragActive(false);
-			const dropped = Array.from(e.dataTransfer.files ?? []);
-			if (dropped.length > 0) addFiles(dropped);
-		},
-		[addFiles],
-	);
+	const { dragActive, dropHandlers } = useFileDrop({
+		onFiles: addFiles,
+		disabled: busy,
+	});
 
 	const handleRemoveItem = useCallback((id: string) => {
 		setItems((prev) => prev.filter((item) => item.id !== id));
@@ -509,22 +253,14 @@ export default function MetadataCleanerPage() {
 
 	return (
 		<div
-			className="relative min-h-[calc(100vh-64px)] bg-black"
-			onDragEnter={handleDragEnter}
-			onDragOver={handleDragOver}
-			onDragLeave={handleDragLeave}
-			onDrop={handleDrop}
+			className="relative min-h-[calc(100vh-4rem)] bg-black"
+			{...dropHandlers}
 		>
-			{dragActive && (
-				<div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center border-4 border-brand/60 bg-brand/10">
-					<div className="rounded-xl border border-brand/40 bg-black/80 px-6 py-4 text-center">
-						<FileSearch className="mx-auto mb-2 h-8 w-8 text-brand" />
-						<p className="font-medium text-white">
-							Drop files to check their metadata
-						</p>
-					</div>
-				</div>
-			)}
+			<DropOverlay
+				active={dragActive}
+				label="Drop files to check their metadata"
+				icon={FileSearch}
+			/>
 
 			<input
 				ref={fileInputRef}
@@ -535,74 +271,43 @@ export default function MetadataCleanerPage() {
 				className="hidden"
 			/>
 
-			<div className="relative mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					animate={{ opacity: 1, y: 0 }}
-					className="mb-8"
-				>
-					<h1 className="mb-2 text-4xl font-bold text-white">
-						Metadata Cleaner
-					</h1>
-					<p className="text-gray-400">
-						See what your files reveal — then strip it. Hidden EXIF,
-						GPS, XMP, document info and more are removed locally,
-						without re-encoding your images.
-					</p>
-				</motion.div>
-
-				<motion.div
-					initial={{ opacity: 0, scale: 0.9 }}
-					animate={{ opacity: 1, scale: 1 }}
-					className="mb-6 inline-flex items-center rounded-xl border border-brand/20 bg-brand/10 px-4 py-2"
-				>
-					<Shield className="mr-2 h-4 w-4 text-brand" />
-					<span className="text-sm text-gray-200">
-						Processing locally • No uploads • No AI training
-					</span>
-				</motion.div>
+			<div className="relative mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+				<ToolHeader
+					title="Metadata Cleaner"
+					description="Inspect and strip EXIF, GPS, XMP, and PDF document metadata locally without re-encoding images."
+				/>
 
 				{error && (
-					<div
-						role="alert"
-						className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-					>
-						<span className="flex-1">{error}</span>
-						<button
-							type="button"
-							onClick={() => setError(null)}
-							aria-label="Dismiss error"
-							className="text-red-300/70 transition-colors hover:text-red-200"
-						>
-							<X className="h-4 w-4" />
-						</button>
-					</div>
+					<ErrorBanner
+						message={error}
+						onDismiss={() => setError(null)}
+						className="mb-4"
+					/>
 				)}
 
 				{items.length === 0 ? (
 					<div
-						className={`rounded-xl border-2 border-dashed p-8 text-center transition-all ${
+						className={`rounded-lg border border-dashed p-8 text-center transition-colors ${
 							dragActive
 								? "border-brand bg-brand/10"
-								: "border-white/20 hover:border-brand/50"
+								: "border-neutral-700 bg-[#0a0a0c] hover:border-neutral-500"
 						}`}
 					>
-						<FileSearch className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-						<p className="mb-2 text-white">
-							Drag &amp; drop photos or PDFs here
+						<FileSearch className="mx-auto mb-3 h-7 w-7 text-neutral-500" />
+						<p className="text-sm font-medium text-white">
+							Drop photos or PDFs here
 						</p>
-						<p className="mb-4 text-sm text-gray-400">or</p>
-						<button
-							type="button"
-							onClick={() => fileInputRef.current?.click()}
-							className="rounded-lg bg-brand px-6 py-2 font-medium text-white transition-colors hover:bg-brand/90"
-						>
-							Choose Files
-						</button>
-						<p className="mt-4 text-xs text-gray-400">
+						<p className="mt-1 text-xs text-neutral-500">
 							JPEG, PNG, WebP and PDF · up to {MAX_FILES_PER_TOOL}{" "}
 							files · {formatLimitBytes(MAX_FILE_SIZE_BYTES)} each
 						</p>
+						<button
+							type="button"
+							onClick={() => fileInputRef.current?.click()}
+							className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
+						>
+							Select files
+						</button>
 					</div>
 				) : (
 					<>
@@ -626,7 +331,7 @@ export default function MetadataCleanerPage() {
 
 						<ul className="space-y-3">
 							{items.map((item) => (
-								<ItemCard
+								<MetadataItemCard
 									key={item.id}
 									item={item}
 									removeAttachments={removeAttachments}
@@ -775,19 +480,6 @@ export default function MetadataCleanerPage() {
 						no longer validate.
 					</p>
 				</section>
-
-				<motion.div
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ delay: 0.5 }}
-					className="mt-12 text-center"
-				>
-					<div className="inline-flex items-center text-sm text-gray-400">
-						<Shield className="mr-2 h-4 w-4" />
-						All processing happens locally • Your files never leave
-						your device
-					</div>
-				</motion.div>
 			</div>
 		</div>
 	);

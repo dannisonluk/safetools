@@ -17,7 +17,6 @@ import {
 	Grid3x3,
 	Image as ImageIcon,
 	Loader2,
-	Shield,
 	Square,
 	Stamp,
 	Type,
@@ -26,7 +25,10 @@ import {
 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-import { loadPdfJs } from "@/utils/pdfslicer/pdfjs";
+import DropOverlay from "@/components/shared/DropOverlay";
+import ErrorBanner from "@/components/shared/ErrorBanner";
+import ToolHeader from "@/components/shared/ToolHeader";
+import { loadPdfJs } from "@/utils/shared/pdfjs";
 import { downloadBlob } from "@/utils/shared/download";
 import { isPdfFile } from "@/utils/shared/fileTypes";
 import {
@@ -593,18 +595,15 @@ export default function WatermarkPage() {
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
 		>
-			{dragActive && (
-				<div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center border-4 border-brand/60 bg-brand/10">
-					<div className="rounded-xl border border-brand/40 bg-black/80 px-6 py-4 text-center">
-						<Stamp className="mx-auto mb-2 h-8 w-8 text-brand" />
-						<p className="font-medium text-white">
-							{source
-								? "Drop to replace the current file"
-								: "Drop a PDF or image here"}
-						</p>
-					</div>
-				</div>
-			)}
+			<DropOverlay
+				active={dragActive}
+				label={
+					source
+						? "Drop to replace the current file"
+						: "Drop a PDF or image here"
+				}
+				icon={Stamp}
+			/>
 
 			<input
 				ref={fileInputRef}
@@ -615,87 +614,54 @@ export default function WatermarkPage() {
 			/>
 
 			<div className="relative mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-				<motion.div
-					initial={{ opacity: 0, y: 20 }}
-					animate={{ opacity: 1, y: 0 }}
-					className="mb-8"
-				>
-					<h1 className="mb-2 text-4xl font-bold text-white">
-						Watermark
-					</h1>
-					<p className="text-gray-400">
-						Add a text or logo watermark to PDFs and images —
-						tiled or centred, with adjustable opacity and rotation.
-						Everything stays in your browser.
-					</p>
-				</motion.div>
-
-				<motion.div
-					initial={{ opacity: 0, scale: 0.9 }}
-					animate={{ opacity: 1, scale: 1 }}
-					className="mb-6 inline-flex items-center rounded-xl border border-brand/20 bg-brand/10 px-4 py-2"
-				>
-					<Shield className="mr-2 h-4 w-4 text-brand" />
-					<span className="text-sm text-gray-200">
-						Processing locally • No uploads • No AI training
-					</span>
-				</motion.div>
+				<ToolHeader
+					title="Watermark"
+					description="Add a text or logo watermark to PDFs and images — tiled or centred, with adjustable opacity and rotation."
+				/>
 
 				{error && (
-					<div
-						role="alert"
-						className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300"
-					>
-						<span className="flex-1">{error}</span>
-						<button
-							type="button"
-							onClick={() => setError(null)}
-							aria-label="Dismiss error"
-							className="text-red-300/70 transition-colors hover:text-red-200"
-						>
-							<X className="h-4 w-4" />
-						</button>
-					</div>
+					<ErrorBanner
+						message={error}
+						onDismiss={() => setError(null)}
+						className="mb-4"
+					/>
 				)}
 
 				{!source && (
 					<div
-						className={`rounded-xl border-2 border-dashed p-8 text-center transition-all ${
+						className={`rounded-lg border border-dashed p-8 text-center transition-colors ${
 							dragActive
 								? "border-brand bg-brand/10"
-								: "border-white/20 hover:border-brand/50"
+								: "border-neutral-700 bg-[#0a0a0c] hover:border-neutral-500"
 						}`}
 					>
 						{loading ? (
 							<>
-								<Loader2 className="mx-auto mb-4 h-12 w-12 animate-spin text-brand" />
-								<p className="text-white">Reading file…</p>
-								<p className="mt-1 text-sm text-gray-400">
-									Preparing a preview in your browser
+								<Loader2 className="mx-auto mb-3 h-7 w-7 animate-spin text-brand" />
+								<p className="text-sm font-medium text-white">Reading file…</p>
+								<p className="mt-1 text-xs text-neutral-500">
+									Preparing preview in your browser
 								</p>
 							</>
 						) : (
 							<>
-								<Stamp className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-								<p className="mb-2 text-white">
-									Drag &amp; drop a PDF or image here
+								<Stamp className="mx-auto mb-3 h-7 w-7 text-neutral-500" />
+								<p className="text-sm font-medium text-white">
+									Drop a PDF or image here
 								</p>
-								<p className="mb-4 text-sm text-gray-400">
-									or
+								<p className="mt-1 text-xs text-neutral-500">
+									PDF (up to 500 pages), JPEG, PNG or WebP ·{" "}
+									{formatLimitBytes(MAX_FILE_SIZE_BYTES)} max
 								</p>
 								<button
 									type="button"
 									onClick={() =>
 										fileInputRef.current?.click()
 									}
-									className="rounded-lg bg-brand px-6 py-2 font-medium text-white transition-colors hover:bg-brand/90"
+									className="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand/90"
 								>
-									Choose File
+									Select file
 								</button>
-								<p className="mt-4 text-xs text-gray-400">
-									PDF (up to 500 pages), JPEG, PNG or WebP ·{" "}
-									{formatLimitBytes(MAX_FILE_SIZE_BYTES)} max
-								</p>
 							</>
 						)}
 					</div>
@@ -1115,19 +1081,6 @@ export default function WatermarkPage() {
 						</li>
 					</ul>
 				</section>
-
-				<motion.div
-					initial={{ opacity: 0 }}
-					animate={{ opacity: 1 }}
-					transition={{ delay: 0.5 }}
-					className="mt-12 text-center"
-				>
-					<div className="inline-flex items-center text-sm text-gray-400">
-						<Shield className="mr-2 h-4 w-4" />
-						All processing happens locally • Your files never leave
-						your device
-					</div>
-				</motion.div>
 			</div>
 		</div>
 	);

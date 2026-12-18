@@ -1,5 +1,5 @@
 /**
- * Small concurrency gate for page thumbnail rendering. Large PDFs can have
+ * Shared concurrency gate for page thumbnail rendering. Large PDFs can have
  * hundreds of thumbnails; rendering them all at once would choke the main
  * thread, so only a couple of pdf.js render tasks run at any time.
  */

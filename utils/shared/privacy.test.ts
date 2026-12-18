@@ -51,7 +51,7 @@ function collectSourceFiles(entry: string): string[] {
 	return out;
 }
 
-const sourceFiles = ["app", "components", "utils", "proxy.ts"].flatMap(
+const sourceFiles = ["app", "components", "config", "utils", "proxy.ts"].flatMap(
 	collectSourceFiles
 );
 

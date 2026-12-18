@@ -9,7 +9,7 @@ import {
 	acquireRenderSlot,
 	releaseRenderSlot,
 	THUMBNAIL_CSS_WIDTH,
-} from "@/utils/pdfredactor/renderQueue";
+} from "@/utils/shared/renderQueue";
 
 interface RedactionPageThumbnailProps {
 	pdfDoc: PDFDocumentProxy;
@@ -30,13 +30,21 @@ export default function RedactionPageThumbnail({
 	const cardRef = useRef<HTMLButtonElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [aspect, setAspect] = useState(210 / 297);
-	const [rendered, setRendered] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [renderState, setRenderState] = useState<{
+		doc: PDFDocumentProxy;
+		page: number;
+		status: "rendered" | "failed";
+	} | null>(null);
+	const rendered =
+		renderState?.doc === pdfDoc &&
+		renderState.page === pageNumber &&
+		renderState.status === "rendered";
+	const failed =
+		renderState?.doc === pdfDoc &&
+		renderState.page === pageNumber &&
+		renderState.status === "failed";
 
 	useEffect(() => {
-		setRendered(false);
-		setFailed(false);
-
 		const canvas = canvasRef.current;
 		const card = cardRef.current;
 		if (!canvas || !card) return;
@@ -72,11 +80,21 @@ export default function RedactionPageThumbnail({
 					background: "#ffffff",
 				});
 				await renderTask.promise;
-				if (!cancelled) setRendered(true);
+				if (!cancelled) {
+					setRenderState({
+						doc: pdfDoc,
+						page: pageNumber,
+						status: "rendered",
+					});
+				}
 			} catch (err) {
 				const name = (err as { name?: string } | null)?.name;
 				if (!cancelled && name !== "RenderingCancelledException") {
-					setFailed(true);
+					setRenderState({
+						doc: pdfDoc,
+						page: pageNumber,
+						status: "failed",
+					});
 				}
 			} finally {
 				if (hasSlot) releaseRenderSlot();

@@ -8,7 +8,7 @@ import {
 	acquireRenderSlot,
 	releaseRenderSlot,
 	THUMBNAIL_CSS_WIDTH,
-} from "@/utils/pdfslicer/thumbnailQueue";
+} from "@/utils/shared/renderQueue";
 
 interface PageThumbnailProps {
 	pdfDoc: PDFDocumentProxy;
@@ -26,13 +26,21 @@ export default function PageThumbnail({
 }: PageThumbnailProps) {
 	const cardRef = useRef<HTMLButtonElement>(null);
 	const canvasRef = useRef<HTMLCanvasElement>(null);
-	const [rendered, setRendered] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [renderState, setRenderState] = useState<{
+		doc: PDFDocumentProxy;
+		page: number;
+		status: "rendered" | "failed";
+	} | null>(null);
+	const rendered =
+		renderState?.doc === pdfDoc &&
+		renderState.page === pageNumber &&
+		renderState.status === "rendered";
+	const failed =
+		renderState?.doc === pdfDoc &&
+		renderState.page === pageNumber &&
+		renderState.status === "failed";
 
 	useEffect(() => {
-		setRendered(false);
-		setFailed(false);
-
 		const canvas = canvasRef.current;
 		const card = cardRef.current;
 		if (!canvas || !card) return;
@@ -62,11 +70,21 @@ export default function PageThumbnail({
 
 				renderTask = page.render({ canvas, viewport });
 				await renderTask.promise;
-				if (!cancelled) setRendered(true);
+				if (!cancelled) {
+					setRenderState({
+						doc: pdfDoc,
+						page: pageNumber,
+						status: "rendered",
+					});
+				}
 			} catch (err) {
 				const name = (err as { name?: string } | null)?.name;
 				if (!cancelled && name !== "RenderingCancelledException") {
-					setFailed(true);
+					setRenderState({
+						doc: pdfDoc,
+						page: pageNumber,
+						status: "failed",
+					});
 				}
 			} finally {
 				if (hasSlot) releaseRenderSlot();
