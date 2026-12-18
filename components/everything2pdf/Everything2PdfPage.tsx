@@ -299,6 +299,12 @@ export default function Everything2PdfPage() {
 		});
 	}, []);
 
+	const hasImages = items.some((item) => item.kind === "image");
+	const totalBytes = items.reduce((sum, item) => sum + item.size, 0);
+	const outputFilename = hasImages ? "everything2pdf.pdf" : "combined.pdf";
+	const onlyPdfs = items.length > 0 && !hasImages;
+	const actionDisabled = processing || (onlyPdfs && items.length < 2);
+
 	const handleCombine = useCallback(async () => {
 		if (items.length < 1) return;
 		setProcessing(true);
@@ -308,7 +314,7 @@ export default function Everything2PdfPage() {
 				items.map((item) => item.file),
 				imagePageSize
 			);
-			downloadBlob(pdfBlob, "everything2pdf.pdf");
+			downloadBlob(pdfBlob, outputFilename);
 		} catch (err) {
 			console.error("Error converting/combining files:", err);
 			if (err instanceof InputLimitError) {
@@ -321,7 +327,7 @@ export default function Everything2PdfPage() {
 		} finally {
 			setProcessing(false);
 		}
-	}, [items, imagePageSize]);
+	}, [items, imagePageSize, outputFilename]);
 
 	const handleDragEnd = (event: DragEndEvent) => {
 		const { active, over } = event;
@@ -333,15 +339,12 @@ export default function Everything2PdfPage() {
 		});
 	};
 
-	const hasImages = items.some((item) => item.kind === "image");
-	const totalBytes = items.reduce((sum, item) => sum + item.size, 0);
-
 	return (
 		<div className="min-h-[calc(100vh-4rem)] bg-black">
 			<div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
 				<ToolHeader
 					title="Everything2PDF"
-					description="Combine mixed images and PDF files into a single PDF document with per-image page sizing."
+					description="Merge multiple PDFs or combine images and PDFs into a single document. Drag rows or use arrow controls to reorder before export."
 				/>
 
 				{/* Dropzone */}
@@ -386,25 +389,25 @@ export default function Everything2PdfPage() {
 					/>
 				)}
 
-				{/* Image Page Size Option */}
-				<div className="mt-6 flex flex-col gap-3 rounded-lg border border-neutral-800 bg-[#0a0a0c] p-4 sm:flex-row sm:items-center sm:justify-between">
-					<div>
-						<p className="text-sm font-medium text-white">
-							Image page size
-						</p>
-						<p className="text-xs text-neutral-500">
-							{hasImages
-								? "Choose how images are scaled onto output pages"
-								: "Applies to uploaded image files"}
-						</p>
+				{/* Image Page Size Option — shown only when images are queued */}
+				{hasImages && (
+					<div className="mt-6 flex flex-col gap-3 rounded-lg border border-neutral-800 bg-[#0a0a0c] p-4 sm:flex-row sm:items-center sm:justify-between">
+						<div>
+							<p className="text-sm font-medium text-white">
+								Image page size
+							</p>
+							<p className="text-xs text-neutral-500">
+								Choose how images are scaled onto output pages
+							</p>
+						</div>
+						<SegmentedControl
+							label="Image page size"
+							value={imagePageSize}
+							options={PAGE_SIZE_OPTIONS}
+							onChange={setImagePageSize}
+						/>
 					</div>
-					<SegmentedControl
-						label="Image page size"
-						value={imagePageSize}
-						options={PAGE_SIZE_OPTIONS}
-						onChange={setImagePageSize}
-					/>
-				</div>
+				)}
 
 				{items.length > 0 && (
 					<div className="mt-8">
@@ -453,23 +456,31 @@ export default function Everything2PdfPage() {
 							<button
 								type="button"
 								onClick={handleCombine}
-								disabled={processing}
+								disabled={actionDisabled}
 								className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
 							>
 								{processing ? (
 									<>
 										<Loader2 className="h-4 w-4 animate-spin" />
-										<span>Building PDF...</span>
+										<span>
+											{onlyPdfs
+												? "Merging..."
+												: "Building PDF..."}
+										</span>
 									</>
 								) : (
 									<>
 										<Download className="h-4 w-4" />
 										<span>
-											Create PDF ({items.length}{" "}
-											{items.length === 1
-												? "file"
-												: "files"}
-											)
+											{onlyPdfs
+												? items.length < 2
+													? "Add one more PDF"
+													: `Combine ${items.length} PDFs`
+												: `Create PDF (${items.length} ${
+														items.length === 1
+															? "file"
+															: "files"
+													})`}
 										</span>
 									</>
 								)}

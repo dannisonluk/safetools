@@ -5,12 +5,10 @@ import ToolHeader from "@/components/shared/ToolHeader";
 import { GITHUB_URL, TOOLS } from "@/config/tools";
 
 const TOOL_NOTES: Record<string, string> = {
-	combinepdf:
-		"Parses and merges PDFs in memory with @cantoo/pdf-lib. No temporary server files.",
+	everything2pdf:
+		"Merges PDFs and renders images through an offscreen canvas in memory with @cantoo/pdf-lib. No temporary server files.",
 	pdfslicer:
 		"Extracts full vector/text pages without re-encoding. Owner-only encrypted PDFs are decrypted locally.",
-	everything2pdf:
-		"Renders images through an offscreen canvas and embeds them alongside PDFs in memory.",
 	protectpdf:
 		"Encrypts with AES-256 (V5/R6). Passwords are checked against the 127-byte UTF-8 limit and never stored.",
 	pdfredactor:

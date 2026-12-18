@@ -1,5 +1,5 @@
-import HomePage from "@/components/combinepdf/HomePage";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-	return <HomePage />;
+	redirect("/everything2pdf");
 }

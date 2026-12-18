@@ -1,10 +1,5 @@
-import type { Metadata } from "next";
-import CombinePage from "@/components/combinepdf/CombinePage";
-
-export const metadata: Metadata = {
-	title: "CombinePDF",
-};
+import { redirect } from "next/navigation";
 
 export default function Page() {
-	return <CombinePage />;
+	redirect("/everything2pdf");
 }

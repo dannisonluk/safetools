@@ -25,7 +25,6 @@ import {
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
 	instasquare: Camera,
-	combinepdf: FileText,
 	everything2pdf: FilePlus2,
 	pdfslicer: Scissors,
 	pdfredactor: Highlighter,

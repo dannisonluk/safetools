@@ -40,11 +40,11 @@ export const TOOL_CATEGORIES: ReadonlyArray<{
 
 export const TOOLS: ReadonlyArray<ToolDefinition> = [
 	{
-		id: "combinepdf",
-		name: "CombinePDF",
-		navLabel: "CombinePDF",
-		href: "/combinepdf",
-		description: "Merge multiple PDFs into one document and reorder pages before export.",
+		id: "everything2pdf",
+		name: "Everything2PDF",
+		navLabel: "Everything2PDF",
+		href: "/everything2pdf",
+		description: "Merge multiple PDFs or combine mixed images and PDFs into one document.",
 		category: "pdf",
 	},
 	{
@@ -53,14 +53,6 @@ export const TOOLS: ReadonlyArray<ToolDefinition> = [
 		navLabel: "PDF Slicer",
 		href: "/pdfslicer",
 		description: "Extract selected pages or ranges into a new PDF at original quality.",
-		category: "pdf",
-	},
-	{
-		id: "everything2pdf",
-		name: "Everything2PDF",
-		navLabel: "Everything2PDF",
-		href: "/everything2pdf",
-		description: "Combine images and PDFs into a single document with page-size options.",
 		category: "pdf",
 	},
 	{
